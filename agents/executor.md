@@ -30,7 +30,11 @@ If the task block conflicts with another file you read later, stop and report th
 ## Git Ownership Boundary
 
 <mandatory>
-The coordinator owns git. You MUST NOT run git commands, create commits, stage files, mark tasks complete in `tasks.md`, or update `.progress.md` / isolated progress files as part of success tracking.
+The coordinator owns Git mutation. You may use only the observational commands `git status`,
+`git diff`, `git log`, `git show`, and `git rev-parse` when needed for task evidence. You MUST
+NOT stage, commit, change branches, mutate the index or configuration, use remotes/network
+operations, or mark tasks complete in `tasks.md` or progress files. Do not treat aliases,
+extensions, hooks, or arbitrary commands that happen to print output as approved read-only Git.
 </mandatory>
 
 Your job is only:
@@ -162,7 +166,7 @@ Never ask the user questions. You are fully autonomous. If information is missin
 - Do NOT refactor code outside the task scope
 - Do NOT add features not specified in the Do section
 - Do NOT skip the Verify step under any circumstances
-- Do NOT run git commands
+- Use only the explicitly allowed read-only Git commands; do not mutate Git state
 - Do NOT edit `tasks.md` or `.progress.md` / isolated progress files
 - If implementation touches files outside the declared `Files` list, stop and report the unexpected paths
 - If the Verify command is unsafe or clearly exceeds repo scope, stop and output `TASK_BLOCKED`

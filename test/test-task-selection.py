@@ -62,13 +62,25 @@ class TaskSelection(unittest.TestCase):
         self.assertNotIn("NEVER run verification commands", COMMAND)
         for filename in ("executor.md", "executor-subprocess.md"):
             executor = (ROOT / "agents" / filename).read_text()
-            self.assertIn("The coordinator owns git", executor)
-            self.assertIn("MUST NOT run git commands", executor)
+            self.assertIn("The coordinator owns Git mutation", executor)
+            for command in ("git status", "git diff", "git log", "git show", "git rev-parse"):
+                self.assertIn(command, executor)
+            for boundary in ("stage", "commit", "change branches", "index", "configuration",
+                             "remotes/network", "aliases", "extensions"):
+                self.assertIn(boundary, executor)
             self.assertIn("Verify", executor)
         hook = (ROOT / "hooks/scripts/stop-watcher.sh").read_text()
         self.assertIn("first pending numbered task in the full list", hook)
         self.assertIn("coordinator independently re-runs Verify", hook)
         self.assertNotIn("If taskIndex >= totalTasks: output ALL_TASKS_COMPLETE", hook)
+
+    def test_dirty_preflight_is_evidence_backed(self):
+        for phrase in ("If they have no pre-existing", "changes, proceed normally with dispatch",
+                       "Otherwise inspect", "scoped `git diff`", "same task", "matching filename",
+                       "does not by itself prove ownership", "unknown, mixed",
+                       "foreign, concurrent", "Never broadly stage", "Do not reset"):
+            self.assertIn(phrase, COMMAND)
+        self.assertNotIn("TASK_BLOCKED: dirty task files before dispatch", COMMAND)
 
 
 if __name__ == "__main__":

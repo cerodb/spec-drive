@@ -1,5 +1,11 @@
 # Releasing Spec-Drive
 
+## Release 1.4.7
+
+Verify that Codex and Claude Code accept the Stop hook JSON, continue a
+resumable task once and pause when independent evidence is missing.
+The core contains the fix. Model defaults and the Codex companion are unchanged.
+
 ## Release 1.4.6
 
 Version 1.4.6 retains the unpublished 1.4.5 initialization fixes and adds a shared

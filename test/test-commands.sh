@@ -224,6 +224,15 @@ if [ -f "$REFACTOR_FILE" ]; then
   else
     fail "refactor.md does not reference phase-transitions.md"
   fi
+
+  assert_contains "$REFACTOR_FILE" 'entry phase was `completed`.*tasks\.md.*numbered pending tasks' "refactor reopens completed when changed plan has pending tasks"
+  assert_contains "$REFACTOR_FILE" 'awaitingApproval.*`true`' "refactor requires review for reopened completed work"
+  assert_contains "$REFACTOR_FILE" 'no-op or documentation-only.*keep `phase` as `completed`' "refactor keeps completed for no-op or doc-only changes"
+  assert_contains "$REFACTOR_FILE" 'Preserve completed' "refactor preserves completed work"
+  assert_contains "$REFACTOR_FILE" 'task results, retry counters, and model-recovery evidence' "refactor preserves execution and recovery evidence"
+  assert_contains "$REFACTOR_FILE" 'Do not infer review' "refactor does not infer approval"
+  assert_contains "$REFACTOR_FILE" 'dispatch implementation' "refactor does not auto-implement"
+  assert_contains "$REFACTOR_FILE" 'reset any uncertain reservation' "refactor preserves uncertain recovery reservations"
 else
   fail "commands/refactor.md does not exist"
 fi
@@ -431,6 +440,10 @@ if [ -f "$NEW_FILE" ]; then
   assert_contains "$NEW_FILE" 'state changed since the result' "new routes concurrent state changes to recovery"
   assert_contains "$NEW_FILE" 'existing.*research\.md' "new routes existing research to recovery"
   assert_contains "$NEW_FILE" 'researcher failure \(including uncertain partial' "new routes researcher ambiguity to recovery"
+  assert_contains "$NEW_FILE" 'derive a concise title and a valid slug' "new derives identity from a clear authorized creation goal"
+  assert_contains "$NEW_FILE" 'Tell the user the chosen title' "new reports the derived identity"
+  assert_contains "$NEW_FILE" 'without requiring confirmation' "new does not force confirmation for an unambiguous derived identity"
+  assert_contains "$NEW_FILE" 'Preserve any explicit name' "new preserves an explicit project name"
 else
   fail "commands/new.md does not exist"
 fi

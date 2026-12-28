@@ -170,6 +170,7 @@ else
 fi
 
 echo "-- Ambiguous project safety..."
+python3 -B test/test-stop-output.py
 # Canonicalize: on macOS mktemp -d returns a /var symlink path, while the
 # resolver reports the physical /private/var path it resolves to.
 TMP_HOME="$(cd "$(new_test_temp_dir)" && pwd -P)"
@@ -189,7 +190,7 @@ AMBIGUOUS_OUTPUT="$(HOME="$TMP_HOME" XDG_CONFIG_HOME="$TMP_HOME/.config" bash ho
 {"cwd":"/tmp"}
 EOF
 )"
-if echo "$AMBIGUOUS_OUTPUT" | grep -q "Ambiguous Active Spec"; then
+if jq -e '(.systemMessage | contains("Ambiguous Active Spec")) and (has("decision") | not)' <<<"$AMBIGUOUS_OUTPUT" >/dev/null; then
   ok "stop-watcher refuses ambiguous active project selection"
 else
   fail "stop-watcher did not report ambiguous active project selection"
@@ -204,8 +205,8 @@ NUMERIC_OUTPUT="$(HOME="$TMP_HOME" XDG_CONFIG_HOME="$TMP_HOME/.config" bash hook
 {"cwd":"/tmp"}
 EOF
 )"
-if echo "$NUMERIC_OUTPUT" | grep -q "Continue spec: P100"; then
-  ok "stop-watcher safely normalizes non-numeric iteration values"
+if jq -e 'has("systemMessage") and (has("decision") | not)' <<<"$NUMERIC_OUTPUT" >/dev/null; then
+  ok "stop-watcher pauses for invalid iteration values"
 else
   fail "stop-watcher did not safely handle non-numeric iteration values"
 fi
@@ -227,7 +228,7 @@ WORKSPACE_OUTPUT="$(HOME="$TMP_HOME" XDG_CONFIG_HOME="$TMP_HOME/.config" bash ho
 {"cwd":"$WORKSPACE/repo"}
 EOF
 )"
-if echo "$WORKSPACE_OUTPUT" | grep -q "Continue spec: P200"; then
+if jq -e '.decision == "block" and (.reason | contains("Continue spec: P200"))' <<<"$WORKSPACE_OUTPUT" >/dev/null; then
   ok "workspace config resolves relative projectRoot from git root"
 else
   fail "workspace config did not resolve relative projectRoot from git root"
@@ -246,7 +247,7 @@ XDG_OUTPUT="$(HOME="$TMP_HOME" XDG_CONFIG_HOME="$TMP_HOME/.config" bash hooks/sc
 {"cwd":"$WORKSPACE/repo"}
 EOF
 )"
-if echo "$XDG_OUTPUT" | grep -q "Continue spec: P201"; then
+if jq -e '.decision == "block" and (.reason | contains("Continue spec: P201"))' <<<"$XDG_OUTPUT" >/dev/null; then
   ok "xdg config is used when workspace config is absent"
 else
   fail "xdg config was not used when workspace config is absent"
@@ -693,7 +694,7 @@ cat >"$RECOVERY_STATE" <<'EOF'
 {"name":"P100","phase":"execution","awaitingApproval":false,"mode":"normal","taskIndex":0,"totalTasks":1}
 EOF
 RECOVERY_OUTPUT="$(run_recovery_stop_hook)"
-if echo "$RECOVERY_OUTPUT" | grep -q "Continue spec: P100"; then
+if jq -e '.decision == "block" and (.reason | contains("Continue spec: P100"))' <<<"$RECOVERY_OUTPUT" >/dev/null; then
   ok "legacy state without modelRecovery remains resumable"
 else
   fail "legacy state without modelRecovery was not resumable"
@@ -704,7 +705,7 @@ cat >"$RECOVERY_STATE" <<'EOF'
 {"name":"P100","phase":"execution","awaitingApproval":false,"mode":"normal","taskIndex":0,"totalTasks":1,"modelRecovery":{"episodes":{"task-0":{"unitKey":"task-0","selectionFingerprint":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","status":"awaiting_choice","choiceQueries":1,"retryReservations":0}}}}
 EOF
 RECOVERY_OUTPUT="$(run_recovery_stop_hook)"
-if echo "$RECOVERY_OUTPUT" | grep -q "Recovery Episode Pending"; then
+if jq -e 'has("systemMessage") and (has("decision") | not) and (.systemMessage | contains("Recovery Episode Pending"))' <<<"$RECOVERY_OUTPUT" >/dev/null; then
   ok "valid awaiting_choice episode blocks after restart"
 else
   fail "valid awaiting_choice episode did not block after restart"

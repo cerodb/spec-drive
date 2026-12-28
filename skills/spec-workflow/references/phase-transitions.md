@@ -71,7 +71,15 @@ requirements.md → design.md → tasks.md → (resume execution)
 1. **requirements.md** — updated first; incorporates learnings or scope changes
 2. **design.md** — updated to reflect revised requirements
 3. **tasks.md** — regenerated from the new design; `requirementsSha` and `designSha` rewritten in state
-4. **Resume** — if entry phase was `execution`, phase resets to `tasks` so `/spec-drive:implement` re-validates before continuing
+4. **Resume** — if entry phase was `execution` and tasks changed, phase resets to `tasks`
+   so `/spec-drive:implement` re-validates before continuing. From `completed`, changed tasks
+   with numbered pending work also reopen to `tasks` with `awaitingApproval=true`; completed
+   no-op or documentation-only refactors with no pending work remain `completed`.
+
+Reopening never starts implementation or infers approval. Completed checkmarks and existing
+task results, retry evidence, and model-recovery evidence remain intact. An uncertain recovery
+reservation must be reconciled rather than reset. Existing `execution` behavior continues to
+use the implementation command's normal reconciliation and revalidation.
 
 Each step is independent: if only design changed, tasks still regenerates (downstream dependency). Skip a step only when the artifact is provably unaffected, and document the rationale in the CHANGELOG.
 

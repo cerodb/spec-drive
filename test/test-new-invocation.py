@@ -430,11 +430,13 @@ class NewInvocation(unittest.TestCase):
     def test_conversational_contract_before_scaffold(self):
         recovery = DOC.index("## Recover Input and Resolve Local Identity")
         self.assertLess(recovery, DOC.index("## Resolve Projects Container"))
-        for phrase in ("ask one concise question", "Retain the information already given",
-                       "Never turn an arbitrary description into an invented slug",
-                       "naming and project-identity conventions", "ask before writing",
+        for phrase in ("derive a concise title and a valid slug", "without requiring confirmation",
+                       "Preserve any explicit name", "Tell the user the chosen title",
+                       "naming and project-identity conventions", "collides", "ask before writing",
                        "Do not silently", "scaffold's validation"):
             self.assertIn(phrase, DOC)
+        self.assertIn("What project would you like to create", DOC)
+        self.assertNotIn("this missing name is an unresolved human decision", DOC)
 
     def test_common_agent_recovery_contract_and_all_incoming_edges(self):
         recovery = DOC.split("## Agent Recovery", 1)[1].split(

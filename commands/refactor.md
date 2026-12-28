@@ -169,7 +169,20 @@ Update `.spec-drive-state.json`:
 - `requirementsSha` → new SHA of requirements.md
 - `designSha` → new SHA of design.md
 
-If phase was "execution" and tasks.md changed, set phase back to "tasks" so `/spec-drive:implement` re-validates the plan before continuing.
+Choose the post-refactor phase from the actual task-plan result:
+
+- If the entry phase was `execution` and `tasks.md` changed, set `phase` to `tasks` so
+  `/spec-drive:implement` re-validates the plan before continuing.
+- If the entry phase was `completed`, `tasks.md` changed, and numbered pending tasks now
+  exist, set `phase` to `tasks` and `awaitingApproval` to `true`. Preserve completed
+  checkmarks, task results, retry counters, and model-recovery evidence. Do not infer review,
+  dispatch implementation, or reset any uncertain reservation.
+- If the entry phase was `completed` and there are no numbered pending tasks—including a
+  no-op or documentation-only refactor—keep `phase` as `completed`.
+
+For all reopened plans, human review is required before implementation. Existing execution
+paths perform their normal task reconciliation and revalidation; refactor never implements
+the new work automatically.
 
 Use atomic write pattern (write to temp, then rename):
 ```bash
@@ -191,7 +204,7 @@ Output:
 
 Next steps:
   - Review changes: cat {basePath}/.progress.md
-  - Resume execution: /spec-drive:implement
+  - If pending tasks reopened the plan, review it before: /spec-drive:implement
   - View task plan: cat {basePath}/tasks.md
 ```
 

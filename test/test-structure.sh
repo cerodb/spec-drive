@@ -171,10 +171,10 @@ else
   FAIL=$((FAIL + 1))
 fi
 
-if grep -Fq '<name> [goal] [--auto] [--deep]' commands/new.md; then
+if grep -Fq '[name] <goal> [--auto] [--deep]' commands/new.md; then
   PASS=$((PASS + 1))
 else
-  echo "FAIL: new command missing --deep argument hint"
+  echo "FAIL: new command missing optional-name, required-goal, and --deep argument hint"
   FAIL=$((FAIL + 1))
 fi
 

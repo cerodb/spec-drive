@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.4.7 — 2026-12-27
+
+- Return structured Stop responses for Codex and Claude Code. Allow one
+  continuation per turn, keep diagnostics separate and pause for external
+  evidence, uncertain failures or exhausted attempts.
+- Derive a title and slug for clear, authorized project creation while preserving
+  explicit identities and asking about real conflicts.
+- Permit evidence-backed dirty files when they are partial work from the same task.
+- Allow executors to inspect Git state while keeping all Git mutations owned by the
+  coordinator.
+- Reopen tasks awaiting review when refactoring changes the pending plan.
+
+Model defaults and the separately installed Codex companion are unchanged.
+
 ## v1.4.6 — 2026-10-01
 
 Version 1.4.6 retains the unpublished 1.4.5 initialization fixes and adds a shared

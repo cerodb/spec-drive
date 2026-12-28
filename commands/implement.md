@@ -99,6 +99,13 @@ If `phase` is "tasks" (first run):
 4. Write updated state to `.spec-drive-state.json`
 
 If `phase` is already "execution" (resuming):
+Before dispatch, inspect Current Task, Blockers and the current task result. If
+`awaitingApproval=true`, keep the pause until the requested evidence or decision
+is supplied and verified. A generic continuation is insufficient. For older
+failed results with no pause flag, reconcile the failure first. Resume ordinary
+recoverable work within its remaining budget. Clear an external pause only after
+verifying its resolution, preserving the cursor, attempts and recovery history.
+
 1. Re-read all numbered tasks, including completed tasks. Reconcile `totalTasks` and `taskIndex` using Step 5, not the stored index into a shrinking pending list.
 2. Preserve retry counters, task results and recovery evidence. If reconciliation changes the selected task while a retry, recovery episode or parallel group is unresolved, STOP for supervised reconciliation; never transfer that evidence to another task or authorize another dispatch.
 3. Existing projects need no new fields or migration. Do not reinterpret historical `taskResults` as proof of completion. If checkboxes conflict with recorded work or the task order was edited during execution, STOP and ask rather than guessing.
@@ -128,14 +135,21 @@ The coordinator owns git and Spec-Drive tracking state. Executors are pure imple
 Before dispatching a Regular Task or `[P]` task:
 
 1. Parse the task block's `Files` field into explicit repo-relative paths.
-2. Check whether any listed file already has uncommitted changes (`git status --porcelain -- <files>`).
-3. If any listed file is dirty before dispatch, stop before invoking an executor:
-   ```
-   TASK_BLOCKED: dirty task files before dispatch: <paths>
-   ```
-4. Do not stash, reset, clean, or overwrite dirty user work automatically.
+2. Check the listed files with read-only `git status`. If they have no pre-existing
+   changes, proceed normally with dispatch.
+3. Otherwise inspect the listed-file changes with scoped `git diff`, together with the
+   current task block and preserved attempt/recovery evidence. Continue only when the
+   evidence makes the changes unequivocally authorized partial
+   work from this same task and resuming will preserve it. A matching filename, task
+   cursor, or generic instruction to continue does not by itself prove ownership.
+4. If changes are unknown, mixed with unrelated work, foreign, concurrent, or otherwise
+   uncertain, preserve them and stop for a contextual decision before dispatch. Report
+   the paths and relevant evidence without exposing file contents unnecessarily.
+5. Never broadly stage, stash, reset, clean, overwrite, or discard changes. Do not reset
+   attempt or model-recovery limits merely because partial work was recognized.
 
-This dirty-file check moved here from the executors so every dispatch mechanism has the same trusted preflight.
+This evidence-backed preflight applies to every dispatch mechanism. It permits a bounded
+same-task resume, not incidental ownership of a dirty worktree.
 
 #### Prepare task context
 
@@ -430,6 +444,15 @@ The coordinator must perform the trusted post-processing. Do not trust the execu
 15. Loop back to Step 5 for the next task
 
 #### On TASK_BLOCKED / Failure (or VERIFICATION_FAIL)
+
+First distinguish an external wait from a retryable failure. If the task needs
+independent evidence, access or a human decision that another attempt cannot
+provide, persist `awaitingApproval=true` in execution and record the missing input
+and exact resume condition in Current Task / Blockers in `.progress.md`. Explain
+what is needed and stop. Preserve the result of any actual attempt and its cost.
+Waiting itself consumes no retry and never resets limits. Apply this rule to
+failed Verify checks too. Do not turn an ordinary retryable failure into a wait.
+For ordinary failures the coordinator handles retries as follows.
 
 1. Increment `taskIteration` by 1
 2. Increment `globalIteration` by 1

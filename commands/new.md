@@ -1,6 +1,6 @@
 ---
 description: Create, adopt or resume a spec-driven project conservatively
-argument-hint: "<name> [goal] [--auto] [--deep]"
+argument-hint: "[name] <goal> [--auto] [--deep]"
 allowed-tools: [Read, Write, Bash, Glob, Agent]
 ---
 
@@ -9,30 +9,33 @@ Create a new spec-drive project. Parse arguments, complete any required user int
 ## Parse Arguments
 
 Extract from `$ARGUMENTS`:
-- **name** (required): first token — the project name (e.g., `my-api` or `P300-my-api`)
-- **goal** (optional): remaining text before any flags — the project vision
+- **name** (optional): an explicitly supplied project name (e.g., `my-api` or `P300-my-api`)
+- **goal**: the project vision, which may be the whole clear creation request when no name was supplied
 - **--auto** flag: if present, set mode to `auto` (bypass approval gates between phases)
 - **--deep** flag: if present, request a deeper research pass during the research phase
 
-If `$ARGUMENTS` is empty or name is missing, tell the user:
+If `$ARGUMENTS` contains no usable creation goal or identity, ask for the objective rather than command syntax:
 ```
-Usage: /spec-drive:new <name> [goal] [--auto] [--deep]
-Example: /spec-drive:new my-api Build a REST API for user management
+What project would you like to create, and what should it accomplish?
 ```
-Enter **Agent Recovery** below; this missing name is an unresolved human decision.
+Enter **Agent Recovery** below; a missing usable objective is an unresolved human decision.
 
 ## Recover Input and Resolve Local Identity Before Mutation
 
 The command is an agent-facing protocol, not a reason to make the user repeat
-their request. If malformed quoting or a single text block has an unambiguous,
-explicitly supplied name and goal, normalize the invocation while preserving the
-goal and flags. Never turn an arbitrary description into an invented slug.
-If there are multiple plausible interpretations, ask one concise question and
-wait before resolving paths or creating files. Retain the information already given.
+their request. Preserve any explicit name. If a clear authorized creation request
+supplies a useful goal but no name, derive a concise title and a valid slug from
+that goal using the active workspace conventions. Tell the user the chosen title
+and slug, then continue without requiring confirmation. This is an operational
+identity decision for the already-authorized creation, not a general slugger or a
+license to reinterpret an arbitrary description. If the intended identity is
+actually ambiguous, reuse is uncertain, or the chosen identity collides, ask one
+concise question and wait before writing. Retain the information already given.
 
 Apply the active workspace's naming and project-identity conventions before the
-scaffold. Use an already authorized full slug, including any locally required
-prefix. If identity or reuse of an existing project is unclear, ask before writing;
+scaffold. Use an explicitly supplied or safely derived full slug, including any
+locally required prefix. Check the resolved destination for collision or uncertain
+reuse before writing. If identity or reuse of an existing project is unclear, ask before writing;
 do not create a short-name project intending to rename it afterward. Local registry
 lookup/registration belongs to the authorized local agent workflow, not this
 generic plugin; do not hardcode a registry, numbering scheme or database here.
