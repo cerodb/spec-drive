@@ -20,6 +20,7 @@ COMMANDS
   /spec-drive:tasks                Generate task plan from design
   /spec-drive:implement            Execute tasks (autonomous loop)
   /spec-drive:status               Show project status and progress
+  /spec-drive:doctor [tier]        Inspect local model selection without dispatch
   /spec-drive:cancel [--delete]    Cancel execution, optionally delete project
   /spec-drive:help                 Show this help message
 

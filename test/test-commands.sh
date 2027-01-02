@@ -40,7 +40,7 @@ assert_not_contains() {
   fi
 }
 
-COMMANDS=(new research requirements design tasks implement status cancel help list switch refactor)
+COMMANDS=(new research requirements design tasks implement status cancel help list switch refactor doctor)
 
 echo "=== Spec-Drive Commands Test ==="
 

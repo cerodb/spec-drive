@@ -69,6 +69,7 @@ aislados, sin reemplazar la skill estable ni sus overrides.
 | Cancelar la ejecución activa | `cancel` | `$CLAUDE_PLUGIN_ROOT/commands/cancel.md` |
 | Iterar specs tras un hallazgo en ejecución | `refactor` | `$CLAUDE_PLUGIN_ROOT/commands/refactor.md` |
 | Pedir ayuda / ver comandos | `help` | `$CLAUDE_PLUGIN_ROOT/commands/help.md` |
+| Diagnosticar selección de modelo | `doctor` | `$CLAUDE_PLUGIN_ROOT/commands/doctor.md` |
 
 Leé el archivo correspondiente completo y seguí sus pasos literalmente, con tus propias
 herramientas (lectura de archivos, shell, edición) en lugar de las de Claude Code: son
@@ -98,6 +99,25 @@ role, prompt, basePath, unitKey, tier
 - `tier` conserva el tier explícito de la delegación o tarea. Para una definición sin tier,
   usa `standard`; para tareas sin tier, pasa cadena vacía al resolver y conserva inherit. `model: inherit` del rol no
   sustituye un tier explícito. `model_used` es historia y nunca selecciona el modelo.
+
+Antes de despachar, revisá si la misma unidad tiene una reserva o un fallo
+sin conciliar, incluso si cambió el perfil o el mecanismo. No repitas trabajo
+acreditado ni sobrescribas artefactos parciales al retomar. Un cambio de
+selección por sí solo no levanta una pausa.
+
+En una sesión interactiva de Codex, preferí la delegación nativa para
+`standard` si el host permite delegar y la sesión cumple la capacidad, el
+presupuesto y la privacidad requeridos. Solo en ese caso agregá el argumento
+`--interactive-native` a las invocaciones del selector y de doctor que siguen.
+Es una decisión explícita por despacho. No la deduzcas de una terminal o variable
+global. Las automatizaciones y los contextos inciertos conservan su perfil.
+El selector da prioridad al perfil local, incluso al global anterior. Si el
+resultado es inherit, delegá con el modelo de sesión. Si la delegación nativa
+falla o falta, conservá el estado y explicá el bloqueo sin cambiar de mecanismo.
+Si la selección no cumple las restricciones del usuario, frená antes de enviar
+la tarea. Para resolver excepciones usá /spec-drive:doctor y proponé una opción
+local compatible. Pedí autorización para cambios de proveedor, privacidad o costo
+fuera del presupuesto. Nunca cambies las specs para sustituir un identificador.
 
 Resolvé antes de cada despacho con `bash "$CLAUDE_PLUGIN_ROOT/hooks/scripts/resolve-model.sh"
 "$TIER" codex`. Para tareas paralelas, repetí la resolución por unidad. VERIFY conserva
@@ -147,7 +167,17 @@ Vos no tenés "Task tool" con `subagent_type`. Traducí así:
    código de salida y resultado. Sólo `exitCode=0` y el artefacto requerido presente y
    válido permiten seguir los pasos "after delegation". Un proceso exitoso sin artefacto
    es fallo de delegación y no avanza fase, cursor ni checkpoint. Un fallo tampoco avanza.
-9. Clasificá el despacho antes del manejo genérico de errores. El único rechazo de modelo que
+9. Clasificá antes del manejo genérico. Si Codex 0.180.0 devuelve el rechazo
+   en texto plano en ambos mensajes, aun con el modelo exacto, exit 1 y la
+   secuencia completa, registrá `plain_rejection_unconfirmed` como causa de
+   `other_failure`, `started=unknown`. No decodifiques el texto como JSON.
+   Ante mensajes discordantes, formatos desconocidos, truncamiento, red o
+   autenticación, preservá la unidad sin reintento automático. Trabajo observado
+   o artefactos parciales de ese intento implican `started=yes` y revisión.
+   Ante incertidumbre, pausá también la continuación de Stop con
+   `awaitingApproval=true`, registrá la condición de reanudación y conciliá
+   evidencia y artefactos antes de una nueva ejecución autorizada.
+   El único rechazo de modelo que
    permite recuperación automática de Codex es la firma
    `codex-0.156.1-chatgpt-model-rejection-v1`, comparada contra el ID que resolvió el adaptador:
    proceso terminado con exit 1 y JSONL completo y válido con `thread.started`, opcionalmente

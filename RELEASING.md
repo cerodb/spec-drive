@@ -1,5 +1,11 @@
 # Releasing Spec-Drive
 
+## Candidate 1.4.8
+
+Package the matching Codex companion with this core. Check standard resolution
+with and without native context and with explicit overrides. Plain CLI errors
+must preserve pending work. Keep account access separate from local diagnostics.
+
 ## Release 1.4.7
 
 Verify that Codex and Claude Code accept the Stop hook JSON, continue a

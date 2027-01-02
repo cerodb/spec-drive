@@ -84,6 +84,21 @@ type DispatchResult = {
 };
 ```
 
+Before any new dispatch, check the same unit for a pending reservation or
+unreconciled failure even when the model or mechanism has changed. Reuse
+verified success once. A changed profile alone cannot clear a pause.
+Use the Codex adapter's per-dispatch context for selection and diagnostics.
+Prefer compatible interactive standard delegation via `--interactive-native`.
+Respect explicit profiles. Never silently switch mechanisms, providers,
+privacy terms or authorized spending. An unavailable native path pauses.
+
+For Codex 0.180.0, matching plain unsupported-model messages alone give
+`other_failure`, `started=unknown`, cause `plain_rejection_unconfirmed`.
+Do not parse plain text as JSON. For this or unknown output, preserve the
+unit and set `awaitingApproval=true` before stopping. Record the blocker,
+inspect actual artifacts and reconcile before an authorized restart.
+Work or partial output from the attempt rules out automatic replay.
+
 Only Codex subprocess output can establish the captured signature
 `codex-0.156.1-chatgpt-model-rejection-v1`: exit 1, complete valid JSONL, and exactly the
 permitted `thread.started`, optional matching metadata warning, `turn.started`, `error`,

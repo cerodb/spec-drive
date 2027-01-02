@@ -21,20 +21,40 @@ def events(path):
     return rows
 
 def rejection(path, model):
-    rows = events(path)
+    """Classify synthetic evidence only. Plain text cannot certify start status."""
+    try:
+        rows = events(path)
+    except ValueError:
+        return 'invalid_capture'
     if len(rows) == 5:
-        check(rows[1] == {'type': 'item.completed', 'item': {
+        if rows[1] != {'type': 'item.completed', 'item': {
             'id': 'item_0', 'type': 'error', 'message':
             f'Model metadata for `{model}` not found. Defaulting to fallback metadata; '
-            'this can degrade performance and cause issues.'}}, 'metadata warning mismatch')
+            'this can degrade performance and cause issues.'}}:
+            return 'unexpected_event'
         rows.pop(1)
-    check([x.get('type') for x in rows] ==
-          ['thread.started', 'turn.started', 'error', 'turn.failed'], 'unknown rejection sequence')
+    if [x.get('type') for x in rows] != ['thread.started', 'turn.started', 'error', 'turn.failed']:
+        return 'unexpected_event'
     expected = {'type': 'error', 'status': 400, 'error': {
         'type': 'invalid_request_error',
         'message': f"The '{model}' model is not supported when using Codex with a ChatGPT account."}}
-    check(json.loads(rows[2]['message']) == expected and
-          json.loads(rows[3]['error']['message']) == expected, 'model/error mismatch')
+    terminal = rows[3].get('error')
+    if not isinstance(terminal, dict):
+        return 'unknown_format'
+    messages = (rows[2].get('message'), terminal.get('message'))
+    if all(msg == expected['error']['message'] for msg in messages):
+        return 'plain_rejection_unconfirmed'
+    try:
+        if all(isinstance(msg, str) and json.loads(msg) == expected for msg in messages):
+            return 'confirmed_nested'
+    except ValueError:
+        pass
+    return 'unknown_format'
+
+def require_rejection(path, model):
+    result = rejection(path, model)
+    check(result == 'confirmed_nested',
+          f'other_failure ({result}): inspect capture and model selection before retry')
 
 def verify(path, guided=True):
     path = Path(path)
@@ -66,7 +86,7 @@ def verify(path, guided=True):
         check(file(call['prompt']).read_bytes() == file(first['prompt']).read_bytes(), 'prompt changed')
         file(call['stderr']).read_bytes()
     check(first['exitCode'] == 1, 'initial exit')
-    rejection(file(first['stdoutJsonl']), first['model'])
+    require_rejection(file(first['stdoutJsonl']), first['model'])
     shots = {k: read(file(v)) for k, v in data['snapshots'].items()}
     normal = lambda s: {k: v for k, v in s.items() if k != 'modelRecovery'}
     before = shots['before']
@@ -138,7 +158,7 @@ if __name__ == '__main__':
                 verify(path)
             print('PASS: guided captures checked; no provider availability claimed')
         else:
-            rejection(Path(__file__).parent / 'fixtures/model-recovery/positive-rejection.jsonl', 'fixture-model-a')
+            require_rejection(Path(__file__).parent / 'fixtures/model-recovery/positive-rejection.jsonl', 'fixture-model-a')
             print('PASS: synthetic fixture, not guided integration or provider evidence')
     except (ValueError, KeyError, TypeError, OSError, IndexError) as error:
         print(f'FAIL: {error}', file=sys.stderr)

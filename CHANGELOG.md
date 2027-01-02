@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.4.8 — Unreleased
+
+- Prefer native delegation for compatible interactive Codex standard work.
+  Preserve explicit profiles, unattended selection and historical task metadata.
+- Add a local model selection check with `/spec-drive:doctor`.
+- Handle plain Codex rejection messages without decoding exceptions or blind
+  retries. Retain the existing one-retry limit for confirmed pre-work rejection.
+
 ## v1.4.7 — 2026-12-27
 
 - Return structured Stop responses for Codex and Claude Code. Allow one

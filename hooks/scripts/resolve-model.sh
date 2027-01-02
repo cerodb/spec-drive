@@ -7,6 +7,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 tier="${1:-}"
 cli_arg="${2:-}"
+context="${3:-}"
+case "$context" in
+    ''|--interactive-native) ;;
+    *) printf 'error=invalid_dispatch_context\n' >&2; exit 1 ;;
+esac
 
 emit_inherit() { printf 'mechanism=inherit\nmodel=\ncmd=\n'; }
 emit_inherit_unresolved() {
@@ -57,7 +62,7 @@ profile_error() { config_error "$(safe "$1")" "$(safe "$2")"; }
 validate_profile_file() {
     local file="$1"
     [ -f "$file" ] || return 1
-    jq empty "$file" >/dev/null 2>&1 || profile_error "$file" "invalid JSON"
+    jq -se 'length == 1' "$file" >/dev/null 2>&1 || profile_error "$file" "expected one JSON document"
     jq -e 'type == "object"' "$file" >/dev/null 2>&1 || profile_error "$file" "profile root must be an object"
 }
 
@@ -89,6 +94,9 @@ local_new_source="$local_profile#profiles.$cli.$tier"
 local_legacy_source="$local_profile#$tier"
 cli_source="$cli_profile#$tier"
 default_source="$default_profile#$tier"
+if { [ -e "$local_profile" ] || [ -L "$local_profile" ]; } && [ ! -f "$local_profile" ]; then
+    profile_error "$local_profile" "expected a regular profile file"
+fi
 if [ -f "$local_profile" ]; then
     validate_profile_file "$local_profile"
     local_new="$(lookup_profile "$local_profile" "profiles.$cli.$tier" profiles "$cli" "$tier")"
@@ -97,6 +105,15 @@ if [ -f "$local_profile" ]; then
         printf 'warning=legacy_global_override\n' >&2
         printf 'reason=%s contains a global tier override; convert manually by placing each intended CLI override under profiles.<cli>.<tier>. No values were copied or displayed.\n' "$(safe "$local_profile")" >&2
     fi
+fi
+
+# Only a compatible interactive caller can attest native capability. Never
+# infer it from a TTY, environment variables, or the presence of a Codex CLI.
+if [ "$context" = --interactive-native ] && [ "$cli" = codex ] && [ "$tier" = standard ] &&
+   [ -z "$local_new" ] && [ -z "$local_legacy" ]; then
+    emit_inherit
+    printf 'cli=codex\ntier=standard\nsource=session:interactive-native\n'
+    exit 0
 fi
 
 # A complete scoped value wins before reading lower-priority profiles. For a

@@ -2,8 +2,8 @@
 
 This file is the operational install guide for `spec-drive`.
 
-This guide covers **1.4.7**. The Stop hook fix ships with the core.
-The Codex companion is unchanged. Use the
+This guide covers the **1.4.8** candidate. Pair the updated Codex companion
+with its matching core for interactive selection and diagnostics. Use the
 [marketplace installation instructions](https://github.com/cerodb/cerodb-plugins#installation)
 for distribution, and [cerodb/spec-drive](https://github.com/cerodb/spec-drive)
 for source, issues and releases. Verify the installed version after each manager
@@ -139,7 +139,8 @@ The resolver uses this exact selection order for the requested CLI and tier:
    `profiles/default.json`. A subprocess base must have a standalone `{MODEL}`
    argument.
 3. When no scoped value exists, the local legacy `<tier>` entry is selected.
-4. Otherwise the CLI profile `profiles/<cli>.json` is selected.
+4. Compatible interactive Codex standard requests can inherit the session
+   as described below. Otherwise the CLI profile `profiles/<cli>.json` is selected.
 5. Otherwise the default profile `profiles/default.json` is selected. If no
    entry exists, the resolver reports unresolved inheritance.
 
@@ -150,6 +151,31 @@ remain compatible and produce a warning. If you want to convert one, do so
 manually by choosing which CLI-specific value belongs under
 `profiles.<cli>.<tier>` in `profiles.local.json`. The resolver does not copy,
 display, or convert legacy values for you.
+
+### Interactive selection
+
+From the core directory, compare unattended and compatible interactive choices.
+
+```bash
+bash hooks/scripts/doctor.sh codex standard
+bash hooks/scripts/doctor.sh codex standard --interactive-native
+```
+
+The second invocation simulates a caller confirming native delegation,
+capacity, privacy and budget. Use that flag only for such interactive calls.
+The companion applies it per dispatch. Unattended callers omit it. The doctor
+does not probe account access or model quality. It never executes a template.
+The host can report its CLI version if known. An explicit inherit override
+applies even to automation. Remove that override to restore context selection.
+
+If a model disappears, update only `profiles.codex.standard.model` in the
+local profile for that CLI and tier, keeping the other entries intact.
+Use an authorized replacement compatible with the current template. Run
+doctor again, inspect any partial artifacts and resume the same unit after
+reconciling the blocker. No spec edits, reinstall or release are needed.
+When a CLI changes its error format, matching plain text alone cannot
+authorize a replay. Automatic recognition of a new format may still require
+an adapter update.
 
 ### Recovery, partial work, and privacy
 

@@ -50,7 +50,10 @@ jq '.' "$basePath/.spec-drive-state.json"
 
 Extract `name`, `mode`, and current `phase`.
 
-Note: If research.md already exists, it will be overwritten. This is intentional — the command explicitly supports re-running research.
+An explicit request to regenerate research can replace an existing research.md.
+Resuming after a model or CLI failure does not authorize regeneration.
+Inspect existing output and recovery state before delegating. Reuse verified
+success once, preserve partial work and resolve any ambiguity with the user.
 
 ## Coordinator Preflight
 

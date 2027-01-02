@@ -170,6 +170,11 @@ inventing a task tier.
 For the known Codex subprocess template, add `--skip-git-repo-check` and `--json` once
 each, capture JSONL stdout/stderr/exit through EOF, and keep opaque custom commands intact.
 
+Use the adapter's interactive rule for every resolution below. Append
+`--interactive-native` only to compatible interactive Codex standard requests.
+Never change transport after a failed native delegation. Respect the user's
+provider, privacy and budget limits before dispatching any replacement.
+
 Before generic failure handling, construct a `DispatchResult` with `unitKey`, `cli`, `tier`,
 `selectedModel` when known, `source`, original `exitCode`, `outcome` (`success`,
 `unavailable_before_work`, or `other_failure`), start certainty (`yes`, `no`, or `unknown`),
@@ -184,6 +189,14 @@ truncation, malformed JSONL, unknown version/shape, different ID, work events, o
 are `other_failure`; work events mean `started=yes`, uncertain start means `unknown`. Native
 Agent, Coda, and opaque commands use ordinary failure handling. Sanitize diagnostics to a
 fixed cause and validated selected ID.
+
+Matching plain messages from Codex 0.180.0 are `plain_rejection_unconfirmed`,
+`other_failure`, `started=unknown`. Do not decode plain messages as JSON.
+On unclear start, authentication/network failures, invalid capture or partial
+artifacts, pause before generic retries. Preserve evidence and the cursor, set
+`awaitingApproval=true`, record the blocker and inspect before any authorized
+restart. A partial artifact from this attempt means observed work. Use
+`/spec-drive:doctor` to check selection and propose a compatible local override.
 
 For a confirmed initial rejection only, preserve the task cursor, checks, iteration counters,
 progress, and historical model metadata. Re-resolve the same CLI and explicit tier. If it
@@ -261,9 +274,9 @@ Before delegating a Regular Task, resolve its `model:` tier to a concrete dispat
    - **`mechanism=inherit`** -- current behavior: invoke `spec-drive:executor` via the Agent tool with
      no `model` parameter (the agent runs on whatever model the coordinator itself is running on).
      This is the fallback for tasks with no `model:` field and unknown/unresolvable tiers.
-     Missing resolver tooling may still fall back to inherit, but explicit resolver configuration errors
-     such as `error=unresolved_placeholder` must stop dispatch with the resolver stderr so the user can
-     fix `profiles.local.json` instead of running a literal placeholder command.
+     For explicit tiers, missing tooling, unresolved selections and invalid
+     profiles stop dispatch. Report the CLI, tier and correction needed without
+     exposing raw stderr. Never silently inherit on resolver failure.
 
 #### Regular Task (no marker)
 
@@ -311,8 +324,8 @@ the resolution step above:
   Claude Code's Agent-tool execution surface and may mention tool names or delegation patterns that
   other CLIs do not implement.
 
-- **`mechanism=inherit`** (no `model:` field, unknown tier, or resolver failure -- current/default
-  behavior):
+- **`mechanism=inherit`** (explicit selection, compatible interactive standard
+  context, absent or unknown tier):
   ```
   Task tool: spec-drive:executor
 
@@ -531,7 +544,7 @@ The coordinator writes state after every significant event (task completion, fai
 
 ## Error Handling
 
-- If Task tool invocation fails (agent not found, tool error): log error, increment taskIteration, retry
+- If native delegation is unavailable or fails, record the blocker and pause for reconciliation without changing mechanisms or automatically retrying
 - If state file becomes corrupted: attempt to reconstruct from tasks.md checkmarks and .progress.md
 - If tasks.md is deleted during execution: stop with error, suggest re-running /spec-drive:tasks
 

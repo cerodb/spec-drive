@@ -236,6 +236,7 @@ done
 # Candidate resolver portability matrix, sharing the fixture with test-smoke.
 echo "-- Resolver candidate C1/C2 matrix..."
 RESOLVER_SCRIPT="$PLUGIN_ROOT/hooks/scripts/resolve-model.sh"
+python3 -B "$PLUGIN_ROOT/test/test-model-selection.py"
 RESOLVER_CASES="$PLUGIN_ROOT/test/fixtures/model-recovery/resolver-cases.json"
 RESOLVER_XDG="$TMP_DIR/resolver-xdg"
 mkdir -p "$RESOLVER_XDG/spec-drive"

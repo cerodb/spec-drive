@@ -67,6 +67,30 @@ class EvidenceTests(unittest.TestCase):
     def test_success(self):
         self.run_check()
 
+    def test_plain_cli_errors_do_not_authorize_replay(self):
+        path = self.root/'reject.jsonl'
+        model = 'fixture-model-a'
+        self.assertEqual(v.rejection(path, model), 'confirmed_nested')
+        rows = v.events(path)
+        message = json.loads(rows[2]['message'])['error']['message']
+        rows[2]['message'] = rows[3]['error']['message'] = message
+        def encode(events):
+            return ''.join(json.dumps(row) + '\n' for row in events)
+        plain = encode(rows)
+        self.put('reject.jsonl', plain)
+        self.assertEqual(v.rejection(path, model), 'plain_rejection_unconfirmed')
+        self.assertNotEqual(v.rejection(path, 'different'), 'plain_rejection_unconfirmed')
+        with self.assertRaisesRegex(ValueError, 'other_failure .*plain_rejection_unconfirmed'):
+            self.run_check()
+        for sample in (plain.rstrip(), plain.replace(message, 'auth failure', 1),
+                       plain.replace(message, 'network failure'),
+                       encode(rows[:2]+[{'type':'item.started'}]+rows[2:]),
+                       plain.replace(message, 'other model'), 'broken\n'):
+            self.put('reject.jsonl', sample)
+            self.assertNotIn(v.rejection(path, model), ('confirmed_nested', 'plain_rejection_unconfirmed'))
+            with self.assertRaisesRegex(ValueError, 'other_failure'):
+                self.run_check()
+
     def test_interrupted(self):
         self.data.update(scenario='interrupted', dispatches=1, invocations=['call0.json'])
         self.put('afterRestart.json', v.read(self.root/'afterReservation.json'))
@@ -75,6 +99,15 @@ class EvidenceTests(unittest.TestCase):
         self.run_check()
         self.put('hook.txt', 'Continue spec')
         with self.assertRaises(ValueError):
+            self.run_check()
+
+    def test_partial_or_missing_artifact_cannot_advance(self):
+        self.put('artifact', '')
+        self.data['artifact']['sha256'] = hashlib.sha256(b'').hexdigest()
+        with self.assertRaisesRegex(ValueError, 'artifact mismatch'):
+            self.run_check()
+        self.data['artifact']['path'] = 'absent'
+        with self.assertRaisesRegex(ValueError, 'missing/outside capture'):
             self.run_check()
 
     def test_bad_captures(self):

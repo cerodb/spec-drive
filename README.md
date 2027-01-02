@@ -107,7 +107,11 @@ Prerequisites on macOS: `bash`, `git`, `jq`, `python3`. Install `jq` via Homebre
 
 ## Release Notes
 
-- Current release: `v1.4.7`. The Stop hook returns structured JSON for
+- Current source candidate: `v1.4.8`. Compatible interactive Codex sessions can
+  inherit the session model for standard work. Local overrides take precedence.
+  Use `/spec-drive:doctor standard` to inspect the selection without a model call.
+  See [model selection and recovery](INSTALL.md#interactive-selection).
+- Current published version: `v1.4.7`. The Stop hook returns structured JSON for
   Codex and Claude Code and requests at most one continuation per turn.
   Pending external evidence pauses execution. Review blockers and provide
   the missing evidence before resuming with `/spec-drive:implement`.
