@@ -107,11 +107,11 @@ Prerequisites on macOS: `bash`, `git`, `jq`, `python3`. Install `jq` via Homebre
 
 ## Release Notes
 
-- Current source candidate: `v1.4.8`. Compatible interactive Codex sessions can
+- Current release: `v1.4.8`. Compatible interactive Codex sessions can
   inherit the session model for standard work. Local overrides take precedence.
   Use `/spec-drive:doctor standard` to inspect the selection without a model call.
   See [model selection and recovery](INSTALL.md#interactive-selection).
-- Current published version: `v1.4.7`. The Stop hook returns structured JSON for
+- Previous release: `v1.4.7`. The Stop hook returns structured JSON for
   Codex and Claude Code and requests at most one continuation per turn.
   Pending external evidence pauses execution. Review blockers and provide
   the missing evidence before resuming with `/spec-drive:implement`.
@@ -131,7 +131,7 @@ Prerequisites on macOS: `bash`, `git`, `jq`, `python3`. Install `jq` via Homebre
   and the Codex companion are unchanged from the preceding candidate.
   Tests cover shell behavior and instruction contracts, not conversational model E2E.
 - Previous source candidate: `v1.4.5` remains unreleased and unpublished.
-- Release details: [v1.4.7](https://github.com/cerodb/spec-drive/releases/tag/v1.4.7).
+- Release details: [v1.4.8](https://github.com/cerodb/spec-drive/releases/tag/v1.4.8).
 - `v1.4.4` corrects task selection/resume and execution ownership, and improves project creation and explicit Bash invocation.
 - `v1.4.1` added macOS test-harness fixes without a runtime change over `v1.4.0`.
 - `v1.4.0` adds scoped per-key configuration, atomic project scaffolding, canonical project artifact destinations, and expanded portability/security regression coverage.

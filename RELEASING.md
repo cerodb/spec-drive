@@ -1,6 +1,6 @@
 # Releasing Spec-Drive
 
-## Candidate 1.4.8
+## Release 1.4.8
 
 Package the matching Codex companion with this core. Check standard resolution
 with and without native context and with explicit overrides. Plain CLI errors

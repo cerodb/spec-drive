@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.4.8 — Unreleased
+## v1.4.8 — 2027-01-01
 
 - Prefer native delegation for compatible interactive Codex standard work.
   Preserve explicit profiles, unattended selection and historical task metadata.

@@ -26,11 +26,17 @@ def rejection(path, model):
         rows = events(path)
     except ValueError:
         return 'invalid_capture'
+    newer_warning = False
     if len(rows) == 5:
-        if rows[1] != {'type': 'item.completed', 'item': {
+        warning = {'type': 'item.completed', 'item': {
             'id': 'item_0', 'type': 'error', 'message':
             f'Model metadata for `{model}` not found. Defaulting to fallback metadata; '
-            'this can degrade performance and cause issues.'}}:
+            'this can degrade performance and cause issues.'}}
+        if rows[1] != warning:
+            # 0.180.0 adds severity. Recognize it for diagnostics only.
+            warning['item']['severity'] = 'warning'
+            newer_warning = True
+        if rows[1] != warning:
             return 'unexpected_event'
         rows.pop(1)
     if [x.get('type') for x in rows] != ['thread.started', 'turn.started', 'error', 'turn.failed']:
@@ -44,6 +50,8 @@ def rejection(path, model):
     messages = (rows[2].get('message'), terminal.get('message'))
     if all(msg == expected['error']['message'] for msg in messages):
         return 'plain_rejection_unconfirmed'
+    if newer_warning:
+        return 'unknown_format'
     try:
         if all(isinstance(msg, str) and json.loads(msg) == expected for msg in messages):
             return 'confirmed_nested'

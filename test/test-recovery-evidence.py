@@ -77,6 +77,20 @@ class EvidenceTests(unittest.TestCase):
         def encode(events):
             return ''.join(json.dumps(row) + '\n' for row in events)
         plain = encode(rows)
+        warning = {'type':'item.completed', 'item':{
+            'id':'item_0','type':'error','severity':'warning',
+            'message':f'Model metadata for `{model}` not found. Defaulting to fallback metadata; '
+                      'this can degrade performance and cause issues.'}}
+        nested = v.events(path)
+        self.put('reject.jsonl', encode(nested[:1]+[warning]+nested[1:]))
+        self.assertEqual(v.rejection(path, model), 'unknown_format')
+        self.put('reject.jsonl', encode(rows[:1]+[warning]+rows[1:]))
+        self.assertEqual(v.rejection(path, model), 'plain_rejection_unconfirmed')
+        with self.assertRaisesRegex(ValueError, 'other_failure'):
+            self.run_check()
+        warning['item']['severity'] = 'error'
+        self.put('reject.jsonl', encode(rows[:1]+[warning]+rows[1:]))
+        self.assertEqual(v.rejection(path, model), 'unexpected_event')
         self.put('reject.jsonl', plain)
         self.assertEqual(v.rejection(path, model), 'plain_rejection_unconfirmed')
         self.assertNotEqual(v.rejection(path, 'different'), 'plain_rejection_unconfirmed')

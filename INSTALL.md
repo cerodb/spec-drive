@@ -2,7 +2,7 @@
 
 This file is the operational install guide for `spec-drive`.
 
-This guide covers the **1.4.8** candidate. Pair the updated Codex companion
+This guide covers **1.4.8**. Pair the updated Codex companion
 with its matching core for interactive selection and diagnostics. Use the
 [marketplace installation instructions](https://github.com/cerodb/cerodb-plugins#installation)
 for distribution, and [cerodb/spec-drive](https://github.com/cerodb/spec-drive)
