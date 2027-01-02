@@ -713,6 +713,19 @@ fi
 
 # Exercise the actual hook with every reservation certainty and corrupt field.
 RECOVERY_BASE="$(cat "$RECOVERY_STATE")"
+# A second rejection exhausts the episode even with no question asked.
+jq '.modelRecovery.episodes["task-0"] |=
+    (.status = "blocked" | .choiceQueries = 0 | .retryReservations = 1)' \
+    <<<"$RECOVERY_BASE" > "$RECOVERY_STATE"
+RECOVERY_BEFORE="$(cat "$RECOVERY_STATE")"
+RECOVERY_OUTPUT="$(run_recovery_stop_hook)"
+if jq -e '(has("decision") | not) and (.systemMessage | contains("Recovery Episode Pending"))' \
+    <<<"$RECOVERY_OUTPUT" >/dev/null && [ "$RECOVERY_BEFORE" = "$(cat "$RECOVERY_STATE")" ]; then
+  ok "second rejection stays blocked without another question or retry"
+else
+  fail "exhausted zero-query recovery episode did not pause safely"
+fi
+
 for certainty in absent certain uncertain; do
   printf '%s' "$RECOVERY_BASE" | jq --arg certainty "$certainty" '
     .modelRecovery.episodes["task-0"] |=

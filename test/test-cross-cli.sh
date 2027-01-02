@@ -319,7 +319,7 @@ done
 # Shipped Coda profiles are stubs and remain unresolved; explicit inherit is
 # honored, and malformed CLI path inputs cannot escape the profile directory.
 set +e
-stub_out="$(bash "$RESOLVER_SCRIPT" light coda 2>"$TMP_DIR/resolver-stub.stderr")"
+stub_out="$(XDG_CONFIG_HOME="$TMP_DIR/unconfigured" bash "$RESOLVER_SCRIPT" light coda 2>"$TMP_DIR/resolver-stub.stderr")"
 stub_status=$?
 set -e
 jq -n '{profiles:{codex:{advanced:{mechanism:"inherit"}}}}' > "$RESOLVER_PROFILE"

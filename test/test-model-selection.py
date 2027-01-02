@@ -40,6 +40,25 @@ class ModelSelection(unittest.TestCase):
             return result.stderr
         return dict(line.split('=', 1) for line in result.stdout.splitlines())
 
+    def test_dispatch_contracts_match_the_selector(self):
+        # These Markdown files are the coordinator and adapter instructions.
+        heading = '## Paso 2 - Traducir delegación a subagente'
+        adapter, protocol = [(ROOT/path).read_text().split(heading, 1)[1] for path in
+                             ('review/adapter-codex/SKILL.md', 'review/codex-adapter-protocol-es.md')]
+        self.assertEqual(adapter, protocol)
+        default = self.invoke('standard', 'codex', RUNTIME)
+        for template in (TEMPLATE, default['cmd']):
+            self.assertIn(template, adapter)
+        for contract in (adapter, (ROOT/'agents/coordinator.md').read_text(),
+                         (ROOT/'commands/implement.md').read_text()):
+            for token in (NATIVE, RUNTIME, '--run-model=ID', '--json',
+                          '--skip-git-repo-check', 'codex-0.156.1-chatgpt-model-rejection-v1',
+                          'plain_rejection_unconfirmed', 'awaitingApproval=true', 'choiceQueries=0',
+                          'choiceQueries=1', 'retry_reserved', 'retryReservations=1'):
+                self.assertIn(token, contract)
+            self.assertRegex(contract, r'--run-model=[A-Z]+,[A-Z]+')
+            self.assertNotIn('profiles[cli][tier].model', contract)
+
     def test_dispatch_context_is_temporary(self):
         shipped = ROOT / 'profiles/codex.json'
         before = shipped.read_bytes()

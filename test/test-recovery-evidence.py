@@ -4,12 +4,16 @@ import copy
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
+import shlex
+import subprocess
 import tempfile
 import unittest
 import sys
 
 sys.dont_write_bytecode = True
+SCRIPTS = Path(__file__).resolve().parents[1] / 'hooks/scripts'
 
 spec = importlib.util.spec_from_file_location('evidence', Path(__file__).with_name('verify-recovery-evidence.py'))
 v = importlib.util.module_from_spec(spec)
@@ -19,13 +23,15 @@ class EvidenceTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)
+        self.root = Path(self.tmp.name).resolve()
+        self.env = dict(os.environ, HOME=str(self.root), XDG_CONFIG_HOME=str(self.root/'.config'))
         self.put('prompt', 'synthetic prompt')
         self.put('stderr', '')
         self.put('reject.jsonl', (Path(__file__).parent / 'fixtures/model-recovery/positive-rejection.jsonl').read_text())
         self.put('success.jsonl', '{"type":"thread.started"}\n{"type":"turn.started"}\n{"type":"turn.completed"}\n')
         self.put('artifact', '# Synthetic tasks\n- [ ] 1.1 Fixture\n')
-        self.template = ['codex', 'exec', '--json', '--skip-git-repo-check', '-m', '{MODEL}']
+        self.template = ['codex', 'exec', '--json', '--skip-git-repo-check',
+                         '-m', '{MODEL}', '-s', 'workspace-write', '--']
         self.data = dict(schemaVersion=2, guided=False, shellReplay=True, kind='Agent',
                          role='task-planner', scenario='success', unitKey='design/task-planner',
                          episodeKey='fixture', dispatches=2, choiceQueries=1,
@@ -36,7 +42,8 @@ class EvidenceTests(unittest.TestCase):
                 model=model, argv=[model if a == '{MODEL}' else a for a in self.template],
                 prompt='prompt', stderr='stderr', stdoutJsonl='reject.jsonl' if i == 0 else 'success.jsonl',
                 exitCode=1 if i == 0 else 0))
-        before = dict(name='fixture', basePath=str(self.root), phase='design', taskIndex=0,
+        before = dict(name='fixture', basePath=str(self.root/'projects/fixture/spec'),
+                      phase='design', mode='auto', taskIndex=0,
                       taskIteration=1, globalIteration=1, awaitingApproval=False)
         self.data['snapshots'] = {}
         for name, status, retries in [('before', None, 0), ('afterRejection', 'awaiting_choice', 0),
@@ -66,6 +73,51 @@ class EvidenceTests(unittest.TestCase):
 
     def test_success(self):
         self.run_check()
+
+    def resolve(self, context):
+        result = subprocess.run(['bash', str(SCRIPTS/'resolve-model.sh'), 'standard', 'codex', context],
+                                cwd=self.root, env=self.env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return dict(line.split('=', 1) for line in result.stdout.splitlines())
+
+    def test_authorized_substitution_without_question(self):
+        # Use real selections for synthetic captures. Never execute profile text.
+        for name, model in zip(self.data['invocations'], ('fixture-model-a', 'fixture-model-b')):
+            selected = self.resolve('--run-model=' + model)
+            self.assertEqual(selected['selection'], 'run_model')
+            argv = shlex.split(selected['cmd'])
+            self.assertEqual(argv[-2:], ['<', '{promptfile}'])
+            call = v.read(self.root/name)
+            call.update({key: selected[key] for key in ('model', 'cli', 'tier', 'mechanism')})
+            call['argv'] = argv[:2] + ['--json', '--skip-git-repo-check'] + argv[2:-2]
+            self.put(name, call)
+        self.data['choiceQueries'] = 0
+        for name in ('afterRejection', 'afterReservation', 'afterSuccess', 'afterRestart'):
+            state = v.read(self.root/(name+'.json'))
+            state['modelRecovery']['episodes']['fixture']['choiceQueries'] = 0
+            self.put(name+'.json', state)
+        self.run_check()
+        self.assertFalse((self.root/'.config/spec-drive/profiles.local.json').exists())
+
+    def test_default_has_no_id_to_match(self):
+        selected = self.resolve('--runtime-default')
+        self.assertEqual(selected['model'], '')
+        self.assertNotIn('-m', shlex.split(selected['cmd']))
+        with self.assertRaisesRegex(ValueError, 'other_failure'):
+            v.require_rejection(self.root/'reject.jsonl', selected['model'])
+
+    def test_second_rejection_cannot_advance_or_add_a_third_call(self):
+        second = (self.root/'reject.jsonl').read_text().replace('fixture-model-a', 'fixture-model-b')
+        self.put('second.jsonl', second)
+        v.require_rejection(self.root/'second.jsonl', 'fixture-model-b')
+        self.mutate('call1.json', 'stdoutJsonl', 'second.jsonl')
+        self.mutate('call1.json', 'exitCode', 1)
+        with self.assertRaisesRegex(ValueError, 'retry selection/exit'):
+            self.run_check()
+        self.data['dispatches'] = 3
+        self.data['invocations'].append('call2.json')
+        with self.assertRaisesRegex(ValueError, 'dispatch count'):
+            self.run_check()
 
     def test_plain_cli_errors_do_not_authorize_replay(self):
         path = self.root/'reject.jsonl'
@@ -107,8 +159,27 @@ class EvidenceTests(unittest.TestCase):
 
     def test_interrupted(self):
         self.data.update(scenario='interrupted', dispatches=1, invocations=['call0.json'])
-        self.put('afterRestart.json', v.read(self.root/'afterReservation.json'))
-        self.put('hook.txt', 'Recovery Episode Pending')
+        project = self.root/'projects/fixture/spec'
+        project.mkdir(parents=True)
+        self.put('.spec-drive-config.json', dict(projectRoot=str(self.root/'projects')))
+        state = project/'.spec-drive-state.json'
+        reserved = (self.root/'afterReservation.json').read_bytes()
+        state.write_bytes(reserved)
+        # A new local mechanism after reservation must not reopen this unit.
+        self.assertEqual(self.resolve('--run-model=fixture-model-b')['mechanism'], 'subprocess')
+        profile = self.root/'.config/spec-drive/profiles.local.json'
+        profile.parent.mkdir(parents=True)
+        profile.write_text('{"profiles":{"codex":{"standard":{"mechanism":"inherit"}}}}')
+        before = profile.read_bytes()
+        self.assertEqual(self.resolve('--run-model=fixture-model-b')['mechanism'], 'inherit')
+        hook = subprocess.run(['bash', str(SCRIPTS/'stop-watcher.sh')], cwd=project, env=self.env,
+                              input=json.dumps(dict(cwd=str(project))), text=True,
+                              capture_output=True, timeout=10, check=True)
+        self.assertNotIn('decision', json.loads(hook.stdout))
+        self.assertEqual(profile.read_bytes(), before)
+        self.assertEqual(state.read_bytes(), reserved)
+        self.put('afterRestart.json', state.read_text())
+        self.put('hook.txt', hook.stdout)
         self.data['hookAfterRestart'] = 'hook.txt'
         self.run_check()
         self.put('hook.txt', 'Continue spec')
@@ -135,6 +206,8 @@ class EvidenceTests(unittest.TestCase):
             lambda: self.mutate('call1.json', 'argv', ['invented']),
             lambda: (self.put('changed', 'different'), self.mutate('call1.json', 'prompt', 'changed')),
             lambda: self.mutate('afterRejection.json', 'taskIndex', 1),
+            lambda: self.mutate('afterSuccess.json', 'awaitingApproval', False),
+            lambda: self.mutate('afterSuccess.json', 'taskIndex', 2),
             lambda: self.mutate('afterRestart.json', 'globalIteration', 2),
             lambda: self.put('artifact', 'tampered'),
             lambda: self.mutate('call1.json', 'unitKey', 'other'),
