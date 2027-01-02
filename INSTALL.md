@@ -2,9 +2,8 @@
 
 This file is the operational install guide for `spec-drive`.
 
-This guide covers the **1.4.9 local candidate**. It is unpublished.
-The latest published version is **1.4.8**. Use the matching core and Codex
-companion when testing the candidate. Use the
+This guide covers **1.4.9**. For Codex, update both the core and the
+[matching companion](https://github.com/cerodb/spec-drive/releases/tag/v1.4.9). Use the
 [marketplace installation instructions](https://github.com/cerodb/cerodb-plugins#installation)
 for distribution, and [cerodb/spec-drive](https://github.com/cerodb/spec-drive)
 for source, issues and releases. Verify the installed version after each manager
@@ -48,8 +47,7 @@ Optional but recommended:
 
 ## 1. Clone the Repo
 
-For the unpublished candidate, start from its local checkout and skip this
-clone step. The following command fetches the public repository.
+To reproduce this release, check out `v1.4.9` after cloning.
 
 ```bash
 git clone https://github.com/cerodb/spec-drive.git
@@ -167,7 +165,7 @@ cannot establish access. If a required limit is unknown, the coordinator pauses
 and explains what is missing. If only permission is missing, it makes one
 concrete proposal. Project files cannot grant permission.
 
-From the candidate core directory, preview a single context at a time.
+From the core directory, preview a single context at a time.
 Doctor reads local configuration without dispatching. The last example
 fails unless `example-pin` matches a local pin on the known Codex template.
 

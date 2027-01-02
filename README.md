@@ -89,7 +89,7 @@ The coordinator resolves each unit just before dispatch. Untiered tasks
 inherit, untiered definitions use `standard`, and VERIFY keeps its session
 identity. Historical `model_used:` never pins future selections.
 
-Availability depends on the account. In the local candidate, if the provider
+Availability depends on the account. If the provider
 has retired a preference or denied access on that account, the coordinator
 can choose an authorized equivalent before sending the unit. For Codex
 standard work, this can be a compatible session or an independent process
@@ -114,9 +114,9 @@ Prerequisites on macOS: `bash`, `git`, `jq`, `python3`. Install `jq` via Homebre
 
 ## Release Notes
 
-- Current source candidate: `v1.4.9` (local, unpublished). Use the matching
-  Codex companion to preview [temporary selections](INSTALL.md#interactive-selection).
-- Latest published release: `v1.4.8`. Compatible interactive Codex sessions can
+- Current release: `v1.4.9`. Update both the core and the matching Codex
+  companion to use [temporary model selections](INSTALL.md#interactive-selection).
+- Previous release: `v1.4.8`. Compatible interactive Codex sessions can
   inherit the session model for standard work. Local overrides take precedence.
 - Previous release: `v1.4.7`. The Stop hook returns structured JSON for
   Codex and Claude Code and requests at most one continuation per turn.
@@ -138,7 +138,7 @@ Prerequisites on macOS: `bash`, `git`, `jq`, `python3`. Install `jq` via Homebre
   and the Codex companion are unchanged from the preceding candidate.
   Tests cover shell behavior and instruction contracts, not conversational model E2E.
 - Previous source candidate: `v1.4.5` remains unreleased and unpublished.
-- Release details: [v1.4.8](https://github.com/cerodb/spec-drive/releases/tag/v1.4.8).
+- Release details: [v1.4.9](https://github.com/cerodb/spec-drive/releases/tag/v1.4.9).
 - `v1.4.4` corrects task selection/resume and execution ownership, and improves project creation and explicit Bash invocation.
 - `v1.4.1` added macOS test-harness fixes without a runtime change over `v1.4.0`.
 - `v1.4.0` adds scoped per-key configuration, atomic project scaffolding, canonical project artifact destinations, and expanded portability/security regression coverage.

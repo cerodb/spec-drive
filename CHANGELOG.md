@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.4.9 — Unpublished local candidate
+## v1.4.9 — 2027-01-02
 
 - Let the coordinator choose an authorized equivalent before sending work to
   a model known to be unavailable. Keep local pins and profiles intact.

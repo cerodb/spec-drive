@@ -1,8 +1,7 @@
 # Releasing Spec-Drive
 
-## Local candidate 1.4.9
+## Release 1.4.9
 
-This candidate is unpublished. The latest published release is 1.4.8.
 Validate the matching core and Codex companion in a clean checkout with
 isolated user configuration. Run `npm test` for the full offline suite.
 For focused checks, use the following commands.
@@ -15,7 +14,7 @@ npm run test:hooks
 ```
 
 Check the [selection examples](INSTALL.md#interactive-selection) against the
-candidate. Confirm that local pins win, an explicitly authorized substitution
+release checkout. Confirm that local pins win, an explicitly authorized substitution
 lasts one unit, profile bytes stay unchanged and doctor distinguishes the
 requested context from the effective selection. Review sanitized traces for
 the selection reason, requested ID and observed ID or `unknown`.
