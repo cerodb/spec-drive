@@ -8,155 +8,170 @@ Una ruta inválida detiene la ejecución, sin seleccionar versiones desde caches
 
 ## Paso 2 - Traducir delegación a subagente
 
-Los comandos `new`, `research`, `requirements`, `design`, `tasks` y `implement` enlazan
-este paso. Antes de cada despacho, normalizá una delegación `Agent` o `Task tool` a:
+Los comandos `new`, `research`, `requirements`, `design`, `tasks` e `implement`
+aplican este protocolo a cada delegación `Agent` o `Task tool`. El coordinador
+elige y reserva. El adaptador ejecuta una vez y devuelve el resultado.
 
-```text
-role, prompt, basePath, unitKey, tier
+### Identificar la unidad antes de elegir
+
+Normalizá `role, prompt, basePath, unitKey, tier`. En `Agent: spec-drive:<role>`
+tomá el rol del encabezado y el prompt del cuerpo. En `Task tool` usá
+`subagent_type` y `prompt`. Resolvé las variables y la ruta absoluta de
+`basePath`. Conservá los bytes del prompt de la unidad.
+
+- Para definición usá fase y rol como `unitKey`. Solo una definición sin nivel
+  usa `standard`. Para tareas usá ID y hash estable del bloque. Conservá el nivel
+  explícito aunque el rol diga `model: inherit`. Una tarea sin nivel pasa cadena
+  vacía y hereda. `model_used` es histórico.
+- VERIFY conserva identidad y modelo de sesión. Consultá el nivel de sesión o
+  cadena vacía solo para registrar el origen. Si cruza un subprocess, aplicá la
+  captura y validación de artefactos sin sustituir su modelo.
+- Antes de resolver, verificá aprobaciones, reservas, fallos y éxitos por
+  `unitKey` entre todas las selecciones. Conciliá cualquier pendiente incluso
+  si cambió el perfil. Aplicá una sola vez un éxito ya acreditado.
+
+### Elegir antes del primer envío
+
+Resolvé la base actual con contexto vacío. Sin indicios de indisponibilidad,
+mantené el despacho ordinario dentro del permiso vigente sin exigir otra prueba
+de acceso. El proyecto no concede permisos.
+
+Para una alternativa verificá por unidad, incluidas las paralelas, nivel,
+capacidades, herramientas, esfuerzo exigido, cuenta, proveedor, privacidad y
+presupuesto restante compartido. Justificá la equivalencia con un sucesor
+oficial documentado, una sesión compatible o una validación aplicable. Cotejá
+los límites con datos efectivos del host o evidencia vigente del mismo entorno.
+El catálogo y el nombre por sí solos no acreditan capacidad ni acceso.
+
+Si la cuenta ya rechazó una preferencia o consta su retiro, descartala mientras
+siga vigente esa evidencia. Para una unidad nueva elegí una opción compatible
+dentro del permiso actual sin preguntar de nuevo ni sondear al proveedor.
+Revalidá cualquier opción reutilizada en esta ejecución. Si falta acreditar un
+límite obligatorio, hacé cero envíos, registrá qué falta y pausá Stop con
+`awaitingApproval=true`. Si solo falta una decisión, hacé una propuesta concreta
+con el motivo y permiso necesarios, una sola vez. La elección previa nunca autoriza
+repetir un envío.
+
+Usá el selector del core elegido. Pasá un solo contexto como argumento separado.
+La llamada sin contexto de los comandos de definición consulta la base.
+
+```bash
+bash "$CLAUDE_PLUGIN_ROOT/hooks/scripts/resolve-model.sh" "$TIER" codex "$CONTEXT"
 ```
 
-- `Agent: spec-drive:<role>`: `role` viene del encabezado y `prompt` del contenido que
-  sigue al encabezado, con variables resueltas.
-- `Task tool`: `role` viene de `subagent_type` y `prompt` de `prompt`; resolvé variables
-  antes de conservarlo.
-- `basePath` es la ruta absoluta del proyecto activo.
-- `unitKey` identifica fase/rol para una definición y task ID más hash estable del bloque
-  para una tarea. En VERIFY, conserva la identidad del checkpoint.
-- `tier` conserva el tier explícito de la delegación o tarea. Para una definición sin tier,
-  usa `standard`; para tareas sin tier, pasa cadena vacía al resolver y conserva inherit. `model: inherit` del rol no
-  sustituye un tier explícito. `model_used` es historia y nunca selecciona el modelo.
+| Contexto | Condición y comprobación |
+|---|---|
+| Vacío | Conservá el perfil efectivo. Prevalece el local por CLI y nivel, luego el global histórico. Validá también la base de un override parcial. |
+| `--interactive-native` | Preferí la sesión interactiva compatible de Codex standard cuando el host permite delegar. Exigí `mechanism=inherit` y `source=session:interactive-native` para atribuirle esa selección. |
+| `--runtime-default` | Solo antes del primer envío de Codex standard independiente autorizado, sin selección local. Verificá los límites efectivos del proceso nuevo por separado. Exigí `selection=runtime_default`, `mechanism=subprocess` y `model=` vacío. |
+| `--run-model=ID` | Sustituto temporal distinto y justificado para un nivel Codex válido con plantilla conocida. Exigí `selection=run_model` y el ID elegido. |
+| `--run-model=ANTERIOR,NUEVO` | Solo con excepción explícita del usuario para esta unidad. ANTERIOR debe coincidir con el ID local efectivo y NUEVO debe ser distinto. Exigí `selection=run_model` y NUEVO. La coincidencia nunca acredita permiso. |
 
-Antes de despachar, revisá si la misma unidad tiene una reserva o un fallo
-sin conciliar, incluso si cambió el perfil o el mecanismo. No repitas trabajo
-acreditado ni sobrescribas artefactos parciales al retomar. Un cambio de
-selección por sí solo no levanta una pausa.
+Respetá las fijaciones del usuario. Una selección local prevalece salvo excepción
+coincidente. Nunca escribas perfiles ni cambies la tarea para elegir otro modelo.
+Bajo el lock existente, revalidá base, `source`, `base_source` si existe,
+`cli`, `tier`, `mechanism`, `model`, plantilla, `cmd` y selección antes de invocar.
+Un error, una discrepancia o una configuración inválida detienen el despacho.
+Para diagnosticar pasá el mismo contexto a `doctor.sh` sin ejecutar el comando.
 
-En una sesión interactiva de Codex, preferí la delegación nativa para
-`standard` si el host permite delegar y la sesión cumple la capacidad, el
-presupuesto y la privacidad requeridos. Solo en ese caso agregá el argumento
-`--interactive-native` a las invocaciones del selector y de doctor que siguen.
-Es una decisión explícita por despacho. No la deduzcas de una terminal o variable
-global. Las automatizaciones y los contextos inciertos conservan su perfil.
-El selector da prioridad al perfil local, incluso al global anterior. Si el
-resultado es inherit, delegá con el modelo de sesión. Si la delegación nativa
-falla o falta, conservá el estado y explicá el bloqueo sin cambiar de mecanismo.
-Si la selección no cumple las restricciones del usuario, frená antes de enviar
-la tarea. Para resolver excepciones usá /spec-drive:doctor y proponé una opción
-local compatible. Pedí autorización para cambios de proveedor, privacidad o costo
-fuera del presupuesto. Nunca cambies las specs para sustituir un identificador.
+### Ejecutar y acreditar el resultado
 
-Resolvé antes de cada despacho con `bash "$CLAUDE_PLUGIN_ROOT/hooks/scripts/resolve-model.sh"
-"$TIER" codex`. Para tareas paralelas, repetí la resolución por unidad. VERIFY conserva
-su identidad y su tier de sesión; si cruza un subprocess, pasa por este protocolo sin
-asignarle un tier comercial nuevo. Usá el resultado actual del resolver y su `source`;
-no reutilices una selección histórica.
+Leé el contrato de `$CLAUDE_PLUGIN_ROOT/agents/<role>.md`. Para el ejecutor en
+subprocess usá `agents/executor-subprocess.md`. Liberá el lock antes de invocar.
+Con `inherit` delegá nativamente en la sesión. Con `agent` usá el modelo resuelto
+si lo permite el host. Si la vía nativa no está disponible o falla, pausá Stop
+con `awaitingApproval=true` y conciliá sin cambiar de mecanismo.
 
-Tres comandos (`new`, `research`, `implement`) incluyen un bloque como:
+Con `subprocess` prepará un promptfile privado (`mktemp`, modo 600) con contrato
+y prompt resuelto. Escapá la ruta como un solo argumento respetando las comillas
+de `{promptfile}`. Nunca interpolés el prompt en el shell. Reconocé la plantilla
+original exacta desde la entrada o base antes de sustituir `{MODEL}`.
 
-```
-Task tool:
-  subagent_type: spec-drive:<agente>
-  description: "..."
-  prompt: |
-    ...
-```
+- `codex exec -m {MODEL} -s workspace-write -- < {promptfile}` usa el ID que
+  ya expandió el selector.
+- `codex exec -s workspace-write -- < {promptfile}` solo es conocida cuando el
+  selector devuelve `selection=runtime_default` sobre la base anterior. Omití `-m`.
 
-Vos no tenés "Task tool" con `subagent_type`. Traducí así:
+Para ambas agregá `--skip-git-repo-check` y `--json` una sola vez cada uno antes
+de `--`. Conservá stdin y sandbox. Capturá stdout JSONL completo, stderr y código
+real por separado hasta EOF. Exigí eventos válidos y completos. Leé la señal
+final del último mensaje del asistente. Conservá los comandos opacos tal como
+los resolvió el selector, incluso si se parecen al comando expandido. Mantené
+su formato propio sin agregar flags, exigir JSONL, inferir ID ni sustituirlo.
 
-1. Identificá `<agente>` (`researcher`, `product-manager`, `architect`, `task-planner`,
-   `qa-engineer`, `executor`, `executor-subprocess`, `coordinator`).
-2. Leé `$CLAUDE_PLUGIN_ROOT/agents/<agente>.md` completo: es el protocolo/persona de ese rol.
-3. Armá un promptfile temporal (`mktemp`) con el contenido de `agents/<agente>.md` seguido del
-   `prompt:` específico que traía el bloque de delegación (con sus variables ya resueltas:
-   `basePath`, `projectName`, etc.).
-4. Resolvé el tier explícito; definición sin tier usa standard, tarea sin tier usa cadena vacía
-   (inherit), y VERIFY conserva tier de sesión o cadena vacía. Corré:
-   ```bash
-   bash "$CLAUDE_PLUGIN_ROOT/hooks/scripts/resolve-model.sh" "$TIER" codex
-   ```
-   Si mechanism=inherit, delegá nativamente con el modelo de sesión. Si mechanism=agent,
-   delegá nativamente con el modelo resuelto cuando la herramienta lo permita. Si esa vía
-   no está disponible, detené y explicá el bloqueo; no inventes un subprocess.
-   Sólo mechanism=subprocess continúa en los pasos 5–11, con `model=` separado y `cmd=` con el
-   comando completo ya resuelto para Codex, sin placeholders que completar a mano (a diferencia del
-   profile de Coda, este viene listo de fábrica: `codex exec -m <modelo-real> -s workspace-write
-   -- < {promptfile}`).
-5. Conservá la plantilla efectiva anterior a sustituir `{MODEL}` desde la entrada/base
-   indicada por el resolver. Sustituí `{promptfile}` respetando las comillas del comando.
-6. En el template Codex conocido, añadí `--skip-git-repo-check` y `--json` exactamente una
-   vez cada uno. No reescribas un comando personalizado/legacy opaco: ejecutalo como fue
-   resuelto y no infieras un modelo ni banderas para él. Escapá la ruta del promptfile como
-   un único argumento shell; nunca interpolés el prompt en la orden.
-7. Capturá stdout, stderr y exit hasta EOF. Sólo template Codex conocido exige JSONL
-   completo y parseable. Comandos opacos conservan su formato, sin flags ni requisito JSONL.
-8. Registra `unitKey`, `cli`, `tier`, modelo seleccionado (también en subprocess), `source`,
-   código de salida y resultado. Sólo `exitCode=0` y el artefacto requerido presente y
-   válido permiten seguir los pasos "after delegation". Un proceso exitoso sin artefacto
-   es fallo de delegación y no avanza fase, cursor ni checkpoint. Un fallo tampoco avanza.
-9. Clasificá antes del manejo genérico. Si Codex 0.180.0 devuelve el rechazo
-   en texto plano en ambos mensajes, aun con el modelo exacto, exit 1 y la
-   secuencia completa, registrá `plain_rejection_unconfirmed` como causa de
-   `other_failure`, `started=unknown`. No decodifiques el texto como JSON.
-   Ante mensajes discordantes, formatos desconocidos, truncamiento, red o
-   autenticación, preservá la unidad sin reintento automático. Trabajo observado
-   o artefactos parciales de ese intento implican `started=yes` y revisión.
-   Ante incertidumbre, pausá también la continuación de Stop con
-   `awaitingApproval=true`, registrá la condición de reanudación y conciliá
-   evidencia y artefactos antes de una nueva ejecución autorizada.
-   El único rechazo de modelo que
-   permite recuperación automática de Codex es la firma
-   `codex-0.156.1-chatgpt-model-rejection-v1`, comparada contra el ID que resolvió el adaptador:
-   proceso terminado con exit 1 y JSONL completo y válido con `thread.started`, opcionalmente
-   el único aviso de metadata `item.completed`/`item.type=error` de la captura de rechazo
-   (mismo texto, sólo cambia el ID), `turn.started`, `error` y `turn.failed` terminal. Tanto
-   `error.message` como `turn.failed.error.message` deben ser JSON anidado y parsear al mismo
-   objeto: `type=error`, `status=400`, `error.type=invalid_request_error` y
-   `error.message="The '<selectedModel>' model is not supported when using Codex with a ChatGPT account."`.
-   No busques la frase en texto libre ni aceptes eventos adicionales.
-10. Para esa firma, registra `outcome=unavailable_before_work`, `started=no` y evidencia con
-    versión, firma y causa fija sanitizada. `turn.started`, metadata aislada, exit 1, HTTP 400,
-    ausencia de archivos cambiados o un mensaje parecido no demuestran rechazo ni trabajo.
-    Auth, red, truncamiento, JSON inválido, versión/formato desconocido, ID diferente, eventos
-    de trabajo u otra evidencia ambigua son `other_failure`; el trabajo observado da
-    `started=yes`, y lo ambiguo `started=unknown`. Agent nativo, Coda y comandos opacos no
-    tienen esta evidencia y siguen el manejo normal. No copies mensaje bruto, stderr ni prompt
-    al diagnóstico.
-11. Tras el rechazo confirmado, el coordinador puede resolver otra vez sólo la misma CLI y
-    tier. Un ID configurado distinto permite un reintento total. Si no hay un ID distinto,
-    persiste `awaiting_choice` antes de pedir una sola elección. Sin respuesta, elección
-    inválida o error de persistencia, bloquea sin despachar ni volver a preguntar. Una elección
-    válida persiste únicamente `profiles[cli][tier].model`; mantiene los demás valores y el
-    mecanismo, verifica archivo regular, permisos, lock y conflicto concurrente, escribe un
-    temporal hermano y reemplaza atómicamente. No persistas sobre comando opaco o base
-    incompatible. Re-resuelve y comprueba que CLI, tier, mecanismo, plantilla y proveedor sean
-    los mismos; argumentos idénticos salvo el ID sustituido. El cmd expandido cambia con el ID.
-    Otro cambio bloquea. Reserva el único reintento antes de invocar;
-    usa el mismo rol, prompt y unidad. Un segundo rechazo bloquea sin otra consulta ni despacho.
-    No agregues un ejecutable dispatcher.
+Devolvé el `DispatchResult` de `agents/coordinator.md`. Solo un resultado exitoso
+(`exitCode=0` para subprocess) con señal exigida y artefacto válido para la
+unidad permite avanzar una vez. Respetá las aprobaciones de fase y la verificación
+del coordinador. Ante fallo o artefacto ausente conservá el punto de reanudación.
 
-Persistí la recuperación en el campo opcional `modelRecovery.episodes` del `.spec-drive-state.json`
-existente; los estados legacy sin ese campo siguen siendo válidos. Derivá `unitKey` del
-phase/role estable o ID de tarea más el hash estable del bloque. Derivá `selectionFingerprint`
-de CLI, tier, mecanismo, modelo seleccionado, comando y proveedor efectivos; excluí los bytes
-del prompt y `model_used` histórico. La clave del episodio combina ambos. Usá el lock existente
-`{basePath}/.execution-state.lock` para preparar despachos de definición y tareas, y para
-reservar consultas y reintentos. Bajo el lock, compará estado y selección y persistí
-`awaiting_choice` antes de preguntar o `retry_reserved` antes de reintentar. Liberá el lock
-antes de interactuar o iniciar subprocess; volvé a tomarlo para registrar el resultado y
-rechazá cambios concurrentes. Tras reiniciar, una reserva de reintento incierta bloquea sin
-consultar ni despachar otra vez automáticamente. Reconciliá bajo supervisión: inspeccioná
-proceso, capturas, artefacto y unidad; informá qué se ejecutó y qué sigue incierto.
-Un éxito acreditado se registra bajo lock y avanza una sola vez sin cambiar modelo.
-Sin evidencia suficiente, conservá la reserva y pedí autorización explícita antes de ejecutar.
+Registrá en `.progress.md` unidad, CLI, nivel, preferencia, evidencia y motivo,
+origen saneado, mecanismo, ID o modalidad solicitada, ID observado o `unknown`,
+código de salida si existe y resultado. Usá solo la categoría de origen y los ID
+validados. Omití datos de cuenta, rutas privadas, secretos, comandos, prompts
+y errores crudos. Nunca deduzcas el ID observado del solicitado.
 
-La misma unidad y fingerprint reanudan el mismo episodio. Una invocación repetida, cambios de
-configuración ajenos, estado corrupto, symlinks inesperados o conflicto concurrente no reinician
-límites. El rechazo confirmado previo al trabajo preserva cursor, checks, contadores normales,
-progreso e historial. Si un reintento inicia trabajo y luego falla, usa el conteo normal de
-intentos y conserva efectos parciales. Avanzá sólo tras validar el artefacto de esa unidad.
-Archivá el episodio agotado y abrí otro sólo si una corrección explícita cambia la selección
-efectiva y el usuario solicita continuar; conservá el archivo y hacé la transición bajo el
-mismo lock.
+### Clasificar antes del manejo genérico
+
+Solo la firma `codex-0.156.1-chatgpt-model-rejection-v1` de Codex 0.156.1 en
+la plantilla conocida con ID explícito, sin trabajo iniciado ni artefacto parcial
+del intento, acredita `outcome=unavailable_before_work` y `started=no`. Exigí
+toda la evidencia siguiente.
+
+1. Proceso terminado con exit 1 y JSONL completo y válido con `thread.started`,
+   opcionalmente el único aviso de metadata `item.completed`/`item.type=error`
+   idéntico a la captura 0.156.1 salvo el ID, `turn.started`, `error` y
+   `turn.failed` terminal. Ningún evento adicional.
+2. Tanto `error.message` como `turn.failed.error.message` contienen JSON anidado
+   que parsea al mismo objeto con `type=error`, `status=400`,
+   `error.type=invalid_request_error` y el ID explícito exacto de `selectedModel`
+   en `error.message="The '<selectedModel>' model is not supported when using Codex with a ChatGPT account."`.
+3. Conservá versión, firma y causa fija saneada. Un HTTP 400, exit 1, aviso,
+   `turn.started` o ausencia de archivos por separado no prueban el rechazo.
+
+El rechazo en texto plano de Codex 0.180.0, aun coincidente en ambos mensajes,
+es `plain_rejection_unconfirmed`, `other_failure`, `started=unknown`. Nunca lo
+decodifiques como JSON. Ante un fallo con identidad sin cotejo, formato o
+versión desconocidos, autenticación, red, captura truncada, evidencia ambigua
+o trabajo observado, registrá `other_failure`. Si hubo trabajo o efectos parciales,
+usá `started=yes`. Ante incertidumbre usá `started=unknown`. En esos fallos preservá la evidencia,
+pausá Stop con `awaitingApproval=true` y conciliá antes de una nueva ejecución
+autorizada. El predeterminado sin ID explícito, Agent nativo, Coda y comandos
+opacos carecen de firma para repetir automáticamente.
+
+### Reservar un único reintento
+
+Usá el campo opcional `modelRecovery.episodes` de `.spec-drive-state.json`.
+Combiná `unitKey` con el `selectionFingerprint` SHA-256 de CLI, nivel, mecanismo,
+modelo, comando y proveedor del rechazo original. Excluí los bytes del prompt
+y `model_used`. Conservá esa clave durante el episodio. Bajo el lock existente
+`{basePath}/.execution-state.lock` validá estado, episodio y selección en cada
+transición y persistí atómicamente sin sobrescribir cambios concurrentes.
+
+1. Todo rechazo confirmado preserva cursor, checks, contadores normales,
+   progreso e historial. Solo para el primero registrá `awaiting_choice`, ID
+   fallido, `choiceQueries=0` y `retryReservations=0`. Si hay un sustituto distinto,
+   acreditado y autorizado, seguí sin consultar. Si falta una decisión, reservá
+   `choiceQueries=1` antes de preguntar. Liberá el lock y presentá una única
+   propuesta concreta con el motivo y el permiso necesario. Sin respuesta,
+   esperá sin repetir la pregunta. Una respuesta inválida, conflicto o fallo de
+   persistencia bloquea el despacho.
+2. Revalidá permisos, límites y sustituto con `--run-model=ID` o la excepción de
+   pin autorizada para esa unidad. Nunca uses `--runtime-default` como reintento.
+   Exigí la misma base, CLI, nivel, cuenta, proveedor, mecanismo, plantilla,
+   unidad, rol y bytes de prompt. En argv solo puede cambiar el ID. Persistí
+   `retry_reserved`, `retryReservations=1` y el ID elegido antes de invocar fuera
+   del lock. Recuperá el lock para conciliar. Un segundo rechazo deja `blocked`
+   sin otra consulta ni despacho. Si hubo trabajo y falló, aplicá el conteo normal
+   y conservá los efectos. Marcá `resolved` solo tras validar el éxito.
+3. Al retomar, una reserva pendiente detiene el despacho automático. Si hay duda
+   sobre el inicio o retorno, conservá la reserva y fijá `awaitingApproval=true`.
+   Conciliá proceso, capturas, unidad y artefacto bajo supervisión. Acreditá bajo
+   lock el éxito ya obtenido y avanzá una vez. Si falta evidencia, detallá la
+   incertidumbre y exigí autorización explícita antes de ejecutar de nuevo.
+   Reinicios, cambios de perfil, estado corrupto o symlinks inesperados nunca
+   reinician límites. Archivá un episodio agotado y abrí otro bajo el mismo lock
+   solo tras una corrección explícita que cambie la selección efectiva y un pedido
+   de continuar del usuario. Conservá el registro archivado.
 
 ### Evidencia local 1.4.3
 

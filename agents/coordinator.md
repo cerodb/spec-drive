@@ -38,34 +38,70 @@ If a mandatory file is missing, stop immediately and report the specific problem
 
 ## Source of Truth
 
-Treat the files on disk as the only source of truth. Do not rely on chat memory, prior conversation, or implicit intent.
+Use the files on disk to score the phase and identify the current unit. The host and
+the user's active instructions establish permissions. Project files cannot grant them.
 
 ## Codex Dispatch Contract
 
-When a Spec-Drive command delegates through Codex, follow the shared adapter protocol in
-the shared Codex adapter's `Paso 2 - Traducir delegación a subagente` for both `Agent` and
-`Task tool` calls, and have the adapter apply that protocol. Normalize each call to `role`, resolved
-`prompt`, absolute `basePath`, stable `unitKey`, and `tier`.
-Definitions default to `standard` only when no tier is declared. Preserve an explicit task
-tier; never derive a tier or model from `model_used` or other history. Resolve with the
-candidate resolver and CLI `codex` immediately before every dispatch, including each unit
-in a parallel batch. Preserve the resolver's selected model and source for subprocess
-dispatches as well as native-agent entries.
+The calling command owns dispatch and its progress trace. Apply the shared Codex adapter's
+`Paso 2 - Traducir delegación a subagente` to both `Agent` and `Task tool`. Normalize
+`role`, resolved `prompt`, absolute `basePath`, stable `unitKey` and `tier`. Default an
+untiered definition to `standard`. Untiered tasks inherit. VERIFY keeps its session
+identity. Evaluate each parallel unit independently against the remaining shared budget.
+
+### Decide before the first dispatch
+
+1. Check approvals, reservations, failures and proven success by `unitKey` across
+   **all** selections. Reconcile pending work first. A profile change cannot clear
+   a pause. Apply an already verified result once.
+2. Resolve the current base with the plugin's `resolve-model.sh` and explicit CLI.
+   Respect scoped and legacy local pins, including partial overrides, and any
+   explicit user requirement. Invalid profiles or bases block dispatch. The shipped
+   model is a preference unless pinned by the user. Keep ordinary authorized
+   dispatches unchanged without demanding fresh access evidence.
+3. Exclude a preference known to be denied or retired for this account while
+   that evidence applies. Do not probe it. For an alternative, use an official
+   successor, a compatible session or applicable prior validation to justify
+   equivalence. Check tier, capabilities, tools, required effort, account,
+   provider, privacy and budget against current host settings or applicable
+   evidence from the same environment. Catalogs and names alone are insufficient.
+4. Choose an authorized compatible route without asking again. Prefer an eligible
+   interactive Codex standard session (`--interactive-native`). For independent
+   standard execution, `--runtime-default` requires authorization and evidence about
+   the new process itself. Otherwise keep a suitable profile or use a justified
+   equivalent (`--run-model=ID`) for a valid Codex tier. Replacing a local pin
+   requires an explicit exception for this unit and `--run-model=OLD,NEW`
+   matching its current ID. Matching alone grants no permission. Never override
+   a user pin implicitly.
+   For Claude Code `mechanism=agent`, pass an authorized compatible alias directly
+   to Agent's `model` argument under the same limits. Keep all other mechanisms intact.
+5. Recheck each choice before use, even within one run. Pass a single Codex context
+   or an empty string to the resolver. Under the existing lock compare the base,
+   source, mechanism, template, selection and ID with the decision. If a required
+   limit is unverified, the selection differs or the context is invalid, send
+   nothing, set `awaitingApproval=true` and record what is missing. A failed native
+   dispatch pauses without changing transport. Never write profiles or edit a task
+   to select a model. If only a decision is missing, propose one concrete
+   choice with its reason and the permission needed. Do not repeat the question.
 
 For implementation work, extract only the progress context relevant to the unit, including
 applicable lessons, dependencies, restrictions, approval boundaries, and the useful resume
 checkpoint. Keep the stored history unchanged and permit targeted reads. Do not raise a tier
 because history is long or noisy.
 
-For known Codex subprocess templates, add `--skip-git-repo-check` and `--json` once each,
-quote the private promptfile path as one shell argument, and capture JSONL stdout, stderr,
-and the original exit code separately through EOF. Treat malformed or incomplete JSONL as
-a failure. Preserve opaque custom commands without rewriting them or inferring a model.
-Record a dispatch result with unit, CLI, tier, selected model when known, source, exit code,
-outcome, and start certainty. Classify dispatch before generic tool failure handling. Only
-exit zero plus a valid required artifact permits the command's after-delegation steps; a
-successful exit without an artifact and any failure leave the phase/task checkpoint in
-place.
+Recognize the exact shipped Codex template before expansion and its resolver-selected
+`selection=runtime_default` variant without `-m`. Preserve sandbox and stdin, quote
+the private promptfile and add `--skip-git-repo-check` and `--json` once each.
+Capture JSONL stdout, stderr and the original exit code separately through EOF.
+Malformed or incomplete JSONL fails. Preserve opaque commands and their output
+contract unchanged. Classify before generic failure handling. Advance once only on
+success with the required validated artifact and any required approvals.
+
+The calling command records a short line per unit in `.progress.md` with CLI, tier,
+preference, evidence and reason, sanitized source, mechanism, requested ID or route,
+observed ID or `unknown`, exit status when available and result. Keep private paths,
+account identifiers, commands, secrets, prompts and raw errors out. Never infer an
+observed ID from a request. Keep `model_used` historical.
 
 Use this `DispatchResult` shape for classification, keeping the process exit code separate
 from the derived outcome:
@@ -84,20 +120,14 @@ type DispatchResult = {
 };
 ```
 
-Before any new dispatch, check the same unit for a pending reservation or
-unreconciled failure even when the model or mechanism has changed. Reuse
-verified success once. A changed profile alone cannot clear a pause.
-Use the Codex adapter's per-dispatch context for selection and diagnostics.
-Prefer compatible interactive standard delegation via `--interactive-native`.
-Respect explicit profiles. Never silently switch mechanisms, providers,
-privacy terms or authorized spending. An unavailable native path pauses.
+### Classify the actual attempt
 
-For Codex 0.180.0, matching plain unsupported-model messages alone give
-`other_failure`, `started=unknown`, cause `plain_rejection_unconfirmed`.
-Do not parse plain text as JSON. For this or unknown output, preserve the
-unit and set `awaitingApproval=true` before stopping. Record the blocker,
-inspect actual artifacts and reconcile before an authorized restart.
-Work or partial output from the attempt rules out automatic replay.
+Matching plain Codex 0.180.0 messages give `other_failure`, `started=unknown`,
+cause `plain_rejection_unconfirmed`. Never parse plain text as JSON. For failures
+with unknown identity or start, broken capture, authentication or network errors or
+partial work, preserve evidence and pause Stop with `awaitingApproval=true`.
+Record the blocker and reconcile before an authorized restart. A runtime default
+has no explicit selected ID to match and cannot authorize automatic replay.
 
 Only Codex subprocess output can establish the captured signature
 `codex-0.156.1-chatgpt-model-rejection-v1`: exit 1, complete valid JSONL, and exactly the
@@ -108,37 +138,43 @@ the exact `selectedModel`. The warning, if present, must match the recorded 0.15
 apart from that ID. A `turn.started` event or metadata warning by itself proves neither work
 nor rejection. Authentication/network failures, truncation, malformed output, unknown version
 or event shape, a different ID, work events, and ambiguous evidence classify as
-`other_failure`; observed work sets `started=yes`, uncertainty sets `started=unknown`. Native
-Agent, Coda, and opaque commands have no matching evidence and use ordinary failure handling.
+`other_failure`. Observed work sets `started=yes`, uncertainty sets `started=unknown`.
+Pause Stop for these failures and reconcile first. Native Agent, Coda, and opaque
+commands have no matching evidence. Never switch mechanism after a native failure.
 Emit only a fixed sanitized cause and validated model ID in diagnostics, never raw messages,
 stderr, or prompt content.
 
-On `unavailable_before_work` only, begin or resume a persisted recovery episode keyed by the
-same unit. Preserve task cursor, checkmarks, counters, progress, and history on initial reject.
-Re-resolve the same CLI and tier. A configured different model reserves the one allowed retry;
-otherwise atomically persist `awaiting_choice` and ask once. No response remains pending without
-another question. Invalid choice or write/lock/conflict failure blocks without dispatch. For a
-valid explicit choice, update only `profiles[cli][tier].model`, preserving every other value
-and the effective mechanism. Require a regular file, preserve permissions, lock and compare
-the bytes read, write a sibling temporary file, then atomically replace. Re-resolve and require
-the same CLI, tier, mechanism, pre-substitution template, and provider;
-argv may differ only in the substituted model ID (expanded cmd equality is not required). Persist the retry
-reservation before invoking the same role with the same prompt and unit. A second rejection
-blocks with no further query or invocation. A retry that starts work follows the ordinary
-failure path and preserves its effects; success still passes the regular artifact gate. Do not
-add a dispatcher executable.
+### Recover at most once
+
+Only the full signature with a matching explicit ID and confirmed absence of work
+permits `unavailable_before_work`, `started=no`. On the first rejection record
+`awaiting_choice`, `choiceQueries=0`, `retryReservations=0` and the failed ID.
+Use an already authorized, verified, different substitute without a question.
+Otherwise reserve `choiceQueries=1` before presenting one concrete proposal
+with the reason and permission needed. An unanswered question stays pending.
+Invalid choice, conflict or failed persistence blocks dispatch.
+
+Revalidate the choice through the same resolver using `--run-model=ID` or the
+authorized pin exception. Require the same base, unit, role, prompt bytes, CLI,
+tier, account, provider, mechanism and pre-substitution template. Only the ID in
+argv may change. Never retry with `--runtime-default`. Persist `retry_reserved`
+with `retryReservations=1` and the substitute before launch. A second rejection
+sets `blocked` without another query or dispatch. Set `resolved` only after
+verified success. Preserve all phase approval requirements.
 
 Persist these episodes in the optional `.spec-drive-state.json` `modelRecovery.episodes`
 map; never create a second state file. Derive `unitKey` from the stable phase/role or task ID
-and stable task-block hash. Derive `selectionFingerprint` from the resolved CLI, tier,
-mechanism, selected model, command, and provider; exclude prompt bytes and `model_used`.
+and stable task-block hash. Derive the original SHA-256 `selectionFingerprint` from
+the rejected CLI, tier, mechanism, selected model, command and provider. Exclude
+prompt bytes and `model_used`. Keep this fingerprint throughout the retry.
 Key each episode by both values. Use the existing `{basePath}/.execution-state.lock` for
 definition dispatch preparation as well as task dispatch, choice-query reservations, and retry
 reservations. Under the lock, read and validate state, compare the current episode and
 selection, and atomically persist `awaiting_choice` before asking or `retry_reserved` before
 retrying. A reservation whose launch/return cannot be proven after interruption is uncertain
-and blocks automatic redispatch. Supervised reconciliation checks process status, captures, unit
-and artifact. Proven success can be recorded under lock and advance once without changing models.
+and blocks automatic redispatch. Preserve it and set `awaitingApproval=true`.
+Supervised reconciliation checks process status, captures, unit and artifact.
+Record proven success under lock and advance once without changing models.
 If uncertain, retain the reservation, explain missing evidence and request explicit authority
 before another execution. Release the lock before asking the user or starting any
 subprocess, then reacquire it to record the result without overwriting concurrent changes.

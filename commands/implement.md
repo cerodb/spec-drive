@@ -161,72 +161,81 @@ task. VERIFY checkpoints receive all evidence required by their declared verific
 
 #### Detect Task Type and Dispatch
 
-Inspect the task description to determine the type. When this command runs through the Codex adapter,
-follow the shared Codex adapter's `Paso 2 - Traducir delegación a subagente` protocol for every
-regular task, parallel unit, and VERIFY subprocess boundary, and have the adapter apply it. Normalize
-each dispatch to role, prompt, basePath, unitKey, and tier; resolve the current Codex selection
-immediately before dispatch. VERIFY keeps its checkpoint identity and session tier, without
-inventing a task tier.
-For the known Codex subprocess template, add `--skip-git-repo-check` and `--json` once
-each, capture JSONL stdout/stderr/exit through EOF, and keep opaque custom commands intact.
+Apply the dispatch contract in `agents/coordinator.md` and, for Codex, the shared
+adapter's `Paso 2 - Traducir delegación a subagente`. Normalize role, resolved prompt,
+absolute basePath, unitKey and tier. Before **each** dispatch, check approvals and
+look up prior results, failures and reservations for this unit across all selections.
+Reconcile pending work first. Honor proven success exactly once.
 
-Use the adapter's interactive rule for every resolution below. Append
-`--interactive-native` only to compatible interactive Codex standard requests.
-Never change transport after a failed native delegation. Respect the user's
-provider, privacy and budget limits before dispatching any replacement.
+For each regular or parallel unit, keep ordinary authorized dispatches unchanged
+without demanding fresh proof of access. Skip a preference already denied or
+retired for this account while that evidence applies. Before the first send,
+choose a verified equivalent within existing permission without asking again or
+probing the provider. Justify equivalence with an official successor, compatible
+session or applicable prior validation. Verify tier, tools, capabilities, required
+effort, account, provider, privacy and remaining budget across the batch using
+current host settings or evidence from the same environment. Revalidate any
+choice reused in this run. A catalog, name or project instruction cannot establish
+access or permission. If a required condition is unknown, send nothing, set
+`awaitingApproval=true` and record the missing evidence. If only a decision is
+missing, present one concrete proposal with its reason and required permission.
+
+Keep a sanitized trace per unit in `.progress.md` with CLI, tier, preference, reason
+and evidence, source category, mechanism, requested ID or route, observed ID or
+`unknown`, exit status when available and result. Serialize parallel updates under
+the existing lock. Omit private paths, account identifiers, commands, secrets,
+prompts and raw errors. Preserve the task block and historical `model_used`.
 
 Before generic failure handling, construct a `DispatchResult` with `unitKey`, `cli`, `tier`,
 `selectedModel` when known, `source`, original `exitCode`, `outcome` (`success`,
 `unavailable_before_work`, or `other_failure`), start certainty (`yes`, `no`, or `unknown`),
 and optional adapter version/signature/sanitized cause. A rejection is recoverable only when
-the Codex subprocess satisfies the exact adapter signature
-`codex-0.156.1-chatgpt-model-rejection-v1`: exit 1; complete parseable JSONL in the documented
-event order; selected ID matches the nested status-400 `invalid_request_error` in both
-`error.message` and terminal `turn.failed.error.message`; and any metadata warning exactly
-matches the captured warning apart from that ID. `turn.started`, metadata alone, HTTP status,
-exit code, or missing file changes do not establish work or rejection. Auth/network errors,
-truncation, malformed JSONL, unknown version/shape, different ID, work events, or ambiguity
-are `other_failure`; work events mean `started=yes`, uncertain start means `unknown`. Native
-Agent, Coda, and opaque commands use ordinary failure handling. Sanitize diagnostics to a
-fixed cause and validated selected ID.
+the known Codex 0.156.1 subprocess satisfies the exact adapter signature
+`codex-0.156.1-chatgpt-model-rejection-v1`. Require exit 1 and complete JSONL
+in the documented event order. Both `error.message` and the terminal
+`turn.failed.error.message` must contain the same nested status-400
+`invalid_request_error` object matching the explicit selected ID. Any metadata
+warning must match the capture apart from that ID. An isolated warning,
+`turn.started`, HTTP status, exit code or unchanged files cannot prove rejection.
+Sanitize diagnostics to a fixed cause and validated selected ID.
 
 Matching plain messages from Codex 0.180.0 are `plain_rejection_unconfirmed`,
 `other_failure`, `started=unknown`. Do not decode plain messages as JSON.
-On unclear start, authentication/network failures, invalid capture or partial
-artifacts, pause before generic retries. Preserve evidence and the cursor, set
-`awaitingApproval=true`, record the blocker and inspect before any authorized
-restart. A partial artifact from this attempt means observed work. Use
-`/spec-drive:doctor` to check selection and propose a compatible local override.
+Classify failures with authentication or network errors, invalid capture, unknown
+format or version, unmatched or absent ID, uncertain start or partial artifacts
+as `other_failure`. Observed work means `started=yes`, uncertainty means `started=unknown`. In these
+cases preserve evidence and the cursor, pause Stop with `awaitingApproval=true`
+and reconcile before any authorized restart. A runtime default, native Agent,
+Coda or opaque command cannot support a rejection match. Never change transport
+after a native failure.
 
-For a confirmed initial rejection only, preserve the task cursor, checks, iteration counters,
-progress, and historical model metadata. Re-resolve the same CLI and explicit tier. If it
-selects a different configured ID, persist a one-retry reservation and dispatch once. If there
-is no different ID, persist `awaiting_choice` before asking one model choice. A missing answer
-leaves that episode pending without another query. An invalid answer or failed write/lock/
-concurrency check blocks without dispatch. A valid choice updates only
-`profiles[cli][tier].model`; preserve unrelated JSON values and the existing mechanism, mode,
-and permissions. Require a regular file, hold the existing lock, verify the file still matches
-the bytes read, write a temporary sibling, and replace atomically. If no compatible scoped
-entry exists, create only the model partial over a compatible base; an opaque or incompatible
-command blocks for manual repair. Re-resolve and verify the same CLI, tier, mechanism, pre-substitution command template,
-and provider before reserving the retry. Only the substituted model ID may differ in argv;
-the expanded cmd necessarily changes with the ID. Any other change blocks. Reuse the same role, prompt bytes,
-and unit key. A retry that starts work follows normal failure accounting; a second confirmed
-rejection blocks without another query or dispatch. Success still requires the ordinary valid
-artifact gate. Never add a dispatcher executable or infer a fallback model/provider.
+Only a confirmed initial `unavailable_before_work` with `started=no` opens recovery.
+Record `awaiting_choice` with failed ID, `choiceQueries=0`, `retryReservations=0`.
+Reuse an authorized, verified, different alternative without a question. Otherwise
+persist `choiceQueries=1` before asking once with a concrete proposal and reason.
+An unanswered question stays pending.
+An invalid answer, failed write or conflict blocks dispatch. Revalidate the
+temporary choice via the resolver and pin rules below, without writing profiles.
+Never use `--runtime-default` as a retry. Keep the same unit key, role, prompt bytes,
+CLI, tier, account, provider, mechanism, base and pre-substitution template. Only the
+model ID may differ in argv. Reserve the replacement with `retryReservations=1`
+before invoking it. A second rejection sets `blocked` without another question or
+invocation. Set `resolved` only after verified success, preserving approval gates.
 
 Persist recovery under the optional `.spec-drive-state.json` `modelRecovery.episodes` field;
 legacy state without this field remains valid. Build `unitKey` from a stable definition role or
 task ID plus stable task-block hash. Build a SHA-256 `selectionFingerprint` from effective CLI,
 tier, mechanism, selected model, command, and provider; it must exclude prompt bytes and
-historical `model_used`. Key an episode by both values. Reuse the existing
-`{basePath}/.execution-state.lock` for definition and task dispatch preparation, query
-reservations, and retry reservations. Under that lock, compare current state and selection,
-then atomically persist `awaiting_choice` before asking or `retry_reserved` before retrying.
+historical `model_used`. Key an episode by both values and keep its initial fingerprint
+across the retry. Reuse the existing `{basePath}/.execution-state.lock` for
+definition and task dispatch preparation, query reservations and retry reservations.
+Under that lock compare current state and selection, then atomically persist
+`awaiting_choice` before asking or `retry_reserved` before retrying.
 Release the lock before user interaction or subprocess execution. Reacquire it to record the
 outcome and refuse to overwrite a concurrent change. If launch or return is uncertain after a
-restart, retain an uncertain reservation and block automatic redispatch. Supervised reconciliation
-inspects process status, complete captures, unit and artifact; report what ran and what is unknown.
+restart, retain the reservation, set `awaitingApproval=true` and block automatic redispatch.
+Inspect process status, complete captures, unit and artifact under supervision.
+Report what ran and what remains unknown.
 Record proven success under the existing lock and advance once without requiring a model change.
 Otherwise preserve the reservation and request explicit authority before any new execution.
 
@@ -239,54 +248,57 @@ required artifact for that unit. Archive an exhausted episode and open another o
 explicit correction changes the effective selection and the user requests continuation; do
 both atomically under the existing lock and preserve the archived record.
 
-#### Resolve Model Tier (pre-dispatch, Regular Tasks only)
+#### Resolve Model Tier (Regular and Parallel Tasks)
 
-Before delegating a Regular Task, resolve its `model:` tier to a concrete dispatch mechanism:
+1. Use the task's explicit `model:` tier. Pass an empty tier to inherit for a legacy
+   task without this field. Never raise a tier because the history is long.
+2. Use the plugin root from `CLAUDE_PLUGIN_ROOT` or derive it from this command
+   file. Pass the active CLI explicitly. Resolve once with an empty context to
+   inspect the current base, then confirm the chosen context immediately before
+   dispatch under the existing lock.
 
-1. Parse the `model:` field from the task block (e.g. `model: standard`, placed after `Traces:` and
-   before `Cwd:`). If the field is absent, treat the tier as empty -- the resolver's inherit fallback
-   handles this case.
-2. Resolve only the explicit tier from the task block. Do not increase the model because the history is
-   long or the environment is noisy.
-3. Run the resolver via the Bash tool as
-   `"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/resolve-model.sh" <tier> codex` when using the
-   Codex adapter. Pass the CLI explicitly so plugin-root detection cannot select another
-   runtime. For other adapters, pass their explicit CLI identifier.
-   `CLAUDE_PLUGIN_ROOT` points at this plugin's root. Do NOT use a bare relative path such as
-   `hooks/scripts/resolve-model.sh`: the coordinator's working directory is the user's project, not the
-   plugin, so a relative path is not found and every task would silently fall back to `inherit`. If
-   `CLAUDE_PLUGIN_ROOT` is not set in your runtime, resolve the plugin root from the path of this
-   command file (same fallback contract as `agents/coordinator.md`). `<tier>` may be empty for tasks
-   with no `model:` field. Capture stdout and parse the three `key=value` lines it always emits:
-   - `mechanism=` -- one of `agent`, `subprocess`, `inherit`
-   - `model=` -- concrete selected model id when available, including subprocess profiles
-   - `cmd=` -- command template with `{promptfile}` placeholder (set only when
-     `mechanism=subprocess`; shipped `{MODEL}`/`{CMD}` profile stubs must be overridden before use)
-4. Branch the dispatch on `mechanism`:
-   - **`mechanism=agent`** -- invoke `spec-drive:executor` via the Agent tool WITH the resolved
-     `model` added as a parameter: `Agent(subagent_type: "spec-drive:executor", model: <resolved
-     model>, prompt: <executor contract>)`. Same call as the inherit case below, one field added.
-   - **`mechanism=subprocess`** -- read `agents/executor-subprocess.md`, write the full CLI-neutral
-     subprocess implementer prompt to a secure temporary file, and run the profile's `cmd` template via
-     the Bash tool after substituting `{promptfile}` with that file path. Never substitute prompt
-     content into the shell command line. Capture the subprocess's stdout and parse the trailing
-     `TASK_COMPLETE` / `TASK_BLOCKED` line exactly as Step 7 parses agent results today.
-   - **`mechanism=inherit`** -- current behavior: invoke `spec-drive:executor` via the Agent tool with
-     no `model` parameter (the agent runs on whatever model the coordinator itself is running on).
-     This is the fallback for tasks with no `model:` field and unknown/unresolvable tiers.
-     For explicit tiers, missing tooling, unresolved selections and invalid
-     profiles stop dispatch. Report the CLI, tier and correction needed without
-     exposing raw stderr. Never silently inherit on resolver failure.
+   ```bash
+   bash "$CLAUDE_PLUGIN_ROOT/hooks/scripts/resolve-model.sh" "$TIER" "$CLI" "$CONTEXT"
+   ```
+
+   Keep the scoped local selection ahead of the legacy global one. Validate the
+   base of a partial override. Honor explicit user pins too. For Codex use one
+   context per invocation.
+
+   | Context | Use |
+   |---|---|
+   | Empty | Keep the profile or inherit for an untiered task. |
+   | `--interactive-native` | Prefer a compatible authorized interactive standard session before any send. |
+   | `--runtime-default` | Authorized independent standard process before any send, without a local selection. Verify its effective limits separately. |
+   | `--run-model=ID` | Verified temporary substitute on the exact shipped Codex template for this tier. |
+   | `--run-model=OLD,NEW` | Replace a local pin only with an explicit exception for this unit. Matching the effective old ID never grants permission. |
+
+   Local selections win unless the matching exception applies. Never infer consent
+   to replace any user pin. Other CLIs use the empty context. For Claude Code
+   `mechanism=agent`, an authorized compatible alias can replace a preference
+   before the first send via Agent's `model` parameter under the same checks.
+
+3. Parse `mechanism`, `model`, `cmd`, `cli`, `tier`, `source`, and optional
+   `base_source` and `selection` as data. Recheck the base and template. Require
+   `selection=run_model` and the intended ID for a substitution, or
+   `selection=runtime_default` and empty model for the independent default.
+   Stop on drift, invalid input, missing tools, unresolved profiles or a result
+   inconsistent with the decision. Never silently inherit on failure.
+4. Dispatch once outside the lock with the appropriate contract below. For the
+   exact shipped Codex template and its resolver-selected variant without `-m`,
+   preserve stdin and sandbox. Add `--skip-git-repo-check` and `--json` once each,
+   capture JSONL stdout, stderr and real exit separately through EOF, and read
+   the decisive line from the final assistant message. Opaque commands keep their
+   own output format and arguments unchanged.
 
 #### Regular Task (no marker)
 
-Delegate to the `spec-drive:executor` agent via Task tool, dispatched per the resolved mechanism from
-the resolution step above:
+Use the executor contract selected above.
 
-- **`mechanism=agent`**:
+- **`mechanism=agent`** uses the resolved model or the authorized Claude Agent alias.
   ```
   Agent tool: spec-drive:executor
-  model: <resolved model>
+  model: <selected model>
 
   Execute this task:
 
@@ -316,16 +328,16 @@ the resolution step above:
   Progress:
   {progressContext}
   SPEC_DRIVE_PROMPT
-  Bash: <profile cmd template, {promptfile} substituted with "$promptFile">
-  rm -f "$promptFile"
+  Bash: <effective cmd with promptFile safely quoted, capture stdout, stderr and real exit>
+  <retain exact prompt bytes privately through recovery, then remove the temporary file>
   ```
-  Parse the subprocess's stdout for a trailing `TASK_COMPLETE` or `TASK_BLOCKED` line, same as Step 7.
-  Do not put the prompt content directly on the shell command line. Do not send `agents/executor.md` verbatim to subprocess runtimes; that contract is optimized for
-  Claude Code's Agent-tool execution surface and may mention tool names or delegation patterns that
-  other CLIs do not implement.
+  Apply Paso 2 to known Codex commands before executing. Parse the final
+  assistant message for JSONL, or stdout for plain output, as in Step 7.
+  Keep the prompt off the shell command line. Use the CLI-neutral implementer
+  contract for subprocess runtimes, which may lack Claude Code's Agent tool.
 
 - **`mechanism=inherit`** (explicit selection, compatible interactive standard
-  context, absent or unknown tier):
+  context or absent tier):
   ```
   Task tool: spec-drive:executor
 
@@ -346,8 +358,9 @@ the resolution step above:
 regular implementation tasks. Keep the session tier and do not invent a commercial task
 tier. Before a VERIFY delegation, the Codex adapter still resolves the session tier (or
 empty tier when unavailable) with explicit CLI `codex` to record the current selection and
-source. Do not use that lookup to change the checkpoint's session model. If VERIFY crosses
-a subprocess boundary, use Paso 2 capture and artifact rules from the adapter. Delegate to
+source. Keep the session identity regardless of a task's `model:` field. Never
+substitute another model for VERIFY. If VERIFY crosses a subprocess boundary,
+use Paso 2 capture and artifact rules from the adapter. Delegate to
 the `spec-drive:qa-engineer` agent via Task tool:
 
 ```
@@ -370,10 +383,10 @@ When the current task has a `[P]` marker:
 
 1. Collect consecutive pending `[P]` tasks starting from the current taskIndex in the full list; stop at a completed or non-parallel task
 2. Determine batch size (respect `maxConcurrency` from config, default: 2)
-3. For each task in the batch, delegate to `spec-drive:executor` via Task tool with an isolated `progressFile`:
-   - prepare that unit's `progressContext`
-   - resolve that unit's explicit tier again with the active CLI before dispatch
-   - keep the task's explicit tier unchanged; never infer it from `model_used`
+3. For each task in the batch, prepare its own `progressContext` and isolated
+   `progressFile`. Apply the Regular Task resolution and dispatch rules above
+   independently. Keep its explicit tier and recheck the shared budget.
+   Use the following task content with that mechanism's executor contract.
    ```
    Agent: spec-drive:executor
 
@@ -408,7 +421,8 @@ When the current task has a `[P]` marker:
 
 ### Step 7: Handle Executor Result and Own Git
 
-After the delegated executor completes, parse the final decisive line from its response/stdout:
+Classify dispatch first. For a completed call parse the final decisive line
+from its response (the final assistant message for Codex JSONL).
 
 - `TASK_COMPLETE`
 - `TASK_BLOCKED: <reason>`
@@ -458,7 +472,8 @@ The coordinator must perform the trusted post-processing. Do not trust the execu
 
 #### On TASK_BLOCKED / Failure (or VERIFICATION_FAIL)
 
-First distinguish an external wait from a retryable failure. If the task needs
+Handle recovery reservations and uncertain dispatches under Step 6 first. Do
+not put them through the ordinary retry loop. If the task needs
 independent evidence, access or a human decision that another attempt cannot
 provide, persist `awaitingApproval=true` in execution and record the missing input
 and exact resume condition in Current Task / Blockers in `.progress.md`. Explain
@@ -545,7 +560,7 @@ The coordinator writes state after every significant event (task completion, fai
 ## Error Handling
 
 - If native delegation is unavailable or fails, record the blocker and pause for reconciliation without changing mechanisms or automatically retrying
-- If state file becomes corrupted: attempt to reconstruct from tasks.md checkmarks and .progress.md
+- If state is corrupt, preserve it and stop for supervised reconciliation. Checkmarks and progress alone cannot restore reservation limits.
 - If tasks.md is deleted during execution: stop with error, suggest re-running /spec-drive:tasks
 
 Missing task tiers resolve as empty/inherit; only definitions without a tier use standard.

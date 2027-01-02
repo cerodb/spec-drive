@@ -1,23 +1,32 @@
 ---
 description: Inspect model selection locally without dispatching
-argument-hint: "[light|standard|advanced|frontier]"
+argument-hint: "[light|standard|advanced|frontier] [--interactive-native|--runtime-default|--run-model=ID|--run-model=OLD,NEW]"
 allowed-tools: [Bash]
 ---
 
 # /spec-drive:doctor
 
-Use the active CLI identifier (`codex` or `claude-code` for those clients)
-and the same context as a real delegation.
-Default to standard. Accept only the four listed tiers, one at a time.
-Run `bash "$CLAUDE_PLUGIN_ROOT/hooks/scripts/doctor.sh" "$CLI" "$TIER"`.
-Append `--interactive-native` only under the Codex companion's interactive
-selection rule. If the host supplies a CLI version, pass it as the fourth
-argument after the context (empty string for default context). Never
-interpolate raw user arguments into a shell command.
+Use the active CLI and one valid tier (default `standard`). Pass the same single
+context as the proposed dispatch or an empty string for the base profile. Use the
+CLI version supplied by the host, or an empty string if unknown. Supply validated
+arguments separately. Never interpolate raw user text into shell code.
 
-Report the plugin version, CLI and its version if supplied by the host,
-tier, mechanism, source and effective model. For inherit, report the session
-model only if known. Label unknowns as unchecked. If configuration fails,
-identify the CLI/tier to correct. This check does not establish account access
-or quality. Do not run a profile command, call a model, read project artifacts,
-print private paths or write files.
+```bash
+bash "$CLAUDE_PLUGIN_ROOT/hooks/scripts/doctor.sh" "$CLI" "$TIER" "$CONTEXT" "$VERSION"
+```
+
+For Codex standard, `--interactive-native` represents a caller-confirmed compatible
+session. `--runtime-default` previews an independently authorized process before
+the first send. For a valid Codex tier, `--run-model=ID` previews a temporary
+substitute. Local selections take precedence. `--run-model=OLD,NEW` requires a
+matching local pin and a different ID on the known template. A match grants no
+permission to dispatch. Other CLIs use the base profile.
+
+Report plugin and CLI versions, tier, requested `context`, effective `selection`,
+mechanism, sanitized `source` and optional `base_source`, and requested model.
+A surviving pin reports `selection=profile`. The independent default reports
+`selection=runtime_default` and `model=unspecified`. Record observed identity
+only from trusted runtime evidence, otherwise `unknown`. Account access, quality
+and cost remain `unchecked`. On failure identify the CLI, tier and context or
+profile to review. Never run a template, call a model, read project artifacts,
+expose raw errors or private paths, write files or clear a recovery pause.
