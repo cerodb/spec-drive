@@ -1,5 +1,30 @@
 # Releasing Spec-Drive
 
+## Local candidate 1.4.9
+
+This candidate is unpublished. The latest published release is 1.4.8.
+Validate the matching core and Codex companion in a clean checkout with
+isolated user configuration. Run `npm test` for the full offline suite.
+For focused checks, use the following commands.
+
+```bash
+npm run test:version-consistency
+npm run test:cross-cli
+npm run test:model-recovery
+npm run test:hooks
+```
+
+Check the [selection examples](INSTALL.md#interactive-selection) against the
+candidate. Confirm that local pins win, an explicitly authorized substitution
+lasts one unit, profile bytes stay unchanged and doctor distinguishes the
+requested context from the effective selection. Review sanitized traces for
+the selection reason, requested ID and observed ID or `unknown`.
+
+Verify that only a confirmed pre-work rejection with a matching explicit ID
+permits one reserved retry. Plain Codex 0.180.0 rejections and interrupted
+reservations must pause. Keep synthetic fixtures, guided captures, provider
+access, installation and publication results separate.
+
 ## Release 1.4.8
 
 Package the matching Codex companion with this core. Check standard resolution

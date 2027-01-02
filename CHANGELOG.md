@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.4.9 — Unpublished local candidate
+
+- Let the coordinator choose an authorized equivalent before sending work to
+  a model known to be unavailable. Keep local pins and profiles intact.
+- Add Codex `--runtime-default` for independent standard work and `--run-model`
+  for a single delegation. Doctor distinguishes the requested context from
+  the effective selection and leaves access, quality and cost unchecked.
+- Keep the one reserved retry for a confirmed rejection before work starts.
+  Plain Codex 0.180.0 rejections still pause for review. Add offline tests
+  for temporary choices, recovery evidence and interrupted reservations.
+
 ## v1.4.8 — 2027-01-01
 
 - Prefer native delegation for compatible interactive Codex standard work.

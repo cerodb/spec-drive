@@ -43,7 +43,7 @@ Honest version: this repo is fully usable today, but only Claude-style runtimes 
 
 Spec-Drive accepts optional `model:` task metadata using abstract tiers: `light`,
 `standard`, `advanced`, and `frontier`. The planner assigns tiers with a six-signal heuristic;
-the executor records `model_used:` for completed tasks.
+the coordinator records `model_used:` for completed tasks.
 
 Scope honesty:
 
@@ -83,16 +83,23 @@ legacy global entries, the CLI profile and the default profile. Legacy entries s
 work with a warning; migration is an explicit user choice. See
 [Model Routing](./INSTALL.md#model-routing) for the exact precedence.
 
-Resolve the effective model immediately before dispatch. Historical `model_used:`
-records do not pin future selections. Unknown or absent task tiers inherit; definition
-delegations without a tier use `standard`. A confirmed pre-work model rejection can
-receive at most one retry with the same prompt, unit and template. Uncertain outcomes
-and unreconciled reservations pause for supervised review.
+### When a preferred model is unavailable
 
-The shipped model selections are defaults, not proof of availability for your account.
-Provider results apply to the tested account, CLI version and date. Coda/default stubs
-remain inactive until configured. The adapter at `review/adapter-codex/SKILL.md` is a
-review companion and is not installed by this repository.
+The coordinator resolves each unit just before dispatch. Untiered tasks
+inherit, untiered definitions use `standard`, and VERIFY keeps its session
+identity. Historical `model_used:` never pins future selections.
+
+Availability depends on the account. In the local candidate, if the provider
+has retired a preference or denied access on that account, the coordinator
+can choose an authorized equivalent before sending the unit. For Codex
+standard work, this can be a compatible session or an independent process
+using its own default. Replacing a local pin requires explicit permission.
+The choice affects only this unit and leaves profiles unchanged.
+
+Use `/spec-drive:doctor standard` to inspect the selection locally. See
+[selection and recovery](INSTALL.md#interactive-selection) for examples.
+Once work has been sent, only a confirmed rejection before work starts
+allows a single reserved retry. Uncertain outcomes pause for review.
 
 ## macOS Compatibility
 
@@ -107,10 +114,10 @@ Prerequisites on macOS: `bash`, `git`, `jq`, `python3`. Install `jq` via Homebre
 
 ## Release Notes
 
-- Current release: `v1.4.8`. Compatible interactive Codex sessions can
+- Current source candidate: `v1.4.9` (local, unpublished). Use the matching
+  Codex companion to preview [temporary selections](INSTALL.md#interactive-selection).
+- Latest published release: `v1.4.8`. Compatible interactive Codex sessions can
   inherit the session model for standard work. Local overrides take precedence.
-  Use `/spec-drive:doctor standard` to inspect the selection without a model call.
-  See [model selection and recovery](INSTALL.md#interactive-selection).
 - Previous release: `v1.4.7`. The Stop hook returns structured JSON for
   Codex and Claude Code and requests at most one continuation per turn.
   Pending external evidence pauses execution. Review blockers and provide
@@ -305,6 +312,7 @@ Resolution rules:
 | `/spec-drive:tasks` | Generate implementation task list from design |
 | `/spec-drive:implement` | Start or resume autonomous task execution loop |
 | `/spec-drive:status` | Show current phase, task progress, and recent activity |
+| `/spec-drive:doctor` | Inspect model selection without a model call |
 | `/spec-drive:list` | List all spec-drive projects with phase and last-activity |
 | `/spec-drive:switch` | Switch the active spec-drive project |
 | `/spec-drive:refactor` | Iterate coherently on spec artifacts after discovering design flaws during execution |

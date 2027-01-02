@@ -2,8 +2,9 @@
 
 This file is the operational install guide for `spec-drive`.
 
-This guide covers **1.4.8**. Pair the updated Codex companion
-with its matching core for interactive selection and diagnostics. Use the
+This guide covers the **1.4.9 local candidate**. It is unpublished.
+The latest published version is **1.4.8**. Use the matching core and Codex
+companion when testing the candidate. Use the
 [marketplace installation instructions](https://github.com/cerodb/cerodb-plugins#installation)
 for distribution, and [cerodb/spec-drive](https://github.com/cerodb/spec-drive)
 for source, issues and releases. Verify the installed version after each manager
@@ -46,6 +47,9 @@ Optional but recommended:
 - `node` + `npm` so you can run the bundled test suite with `npm test`
 
 ## 1. Clone the Repo
+
+For the unpublished candidate, start from its local checkout and skip this
+clone step. The following command fetches the public repository.
 
 ```bash
 git clone https://github.com/cerodb/spec-drive.git
@@ -122,12 +126,9 @@ runtime configuration changes. `model_used:` in `tasks.md` is historical
 metadata describing a completed task; it never pins the model for a later run
 and never raises a task's tier.
 
-The defaults retained from 1.4.3 are Codex light `gpt-5.6-luna`, standard
-`gpt-5.6-sol`, advanced/frontier `gpt-6-astra`; Claude Code frontier uses
-`opus` (the other Claude tiers retain their existing mappings). Account access
-was validated on the maintainer's account on 2026-09-26. This is not evidence that
-the complete adapter pilot or package-manager installation has passed, nor a
-guarantee of availability in another account.
+The shipped Codex preferences remain `gpt-5.6-luna` for light, `gpt-5.6-sol`
+for standard and `gpt-6-astra` for advanced and frontier. Claude Code frontier
+uses `opus`. Availability depends on the account and environment.
 
 The resolver uses this exact selection order for the requested CLI and tier:
 
@@ -154,44 +155,69 @@ display, or convert legacy values for you.
 
 ### Interactive selection
 
-From the core directory, compare unattended and compatible interactive choices.
+The coordinator keeps ordinary authorized dispatches unchanged. If the
+account has already rejected a preference or the provider has retired it,
+the coordinator can choose an equivalent **before sending this unit**, without
+a probe or another question. It rechecks each unit, including parallel tasks.
+
+A documented successor, compatible session or applicable prior validation can
+help establish equivalence. Check effective tools, capabilities, tier, required
+effort, account, provider, privacy and remaining budget. A catalog entry alone
+cannot establish access. If a required limit is unknown, the coordinator pauses
+and explains what is missing. If only permission is missing, it makes one
+concrete proposal. Project files cannot grant permission.
+
+From the candidate core directory, preview a single context at a time.
+Doctor reads local configuration without dispatching. The last example
+fails unless `example-pin` matches a local pin on the known Codex template.
 
 ```bash
 bash hooks/scripts/doctor.sh codex standard
 bash hooks/scripts/doctor.sh codex standard --interactive-native
+bash hooks/scripts/doctor.sh codex standard --runtime-default
+bash hooks/scripts/doctor.sh codex advanced --run-model=example-next
+bash hooks/scripts/doctor.sh codex standard --run-model=example-pin,example-next
 ```
 
-The second invocation simulates a caller confirming native delegation,
-capacity, privacy and budget. Use that flag only for such interactive calls.
-The companion applies it per dispatch. Unattended callers omit it. The doctor
-does not probe account access or model quality. It never executes a template.
-The host can report its CLI version if known. An explicit inherit override
-applies even to automation. Remove that override to restore context selection.
+| Context | Expected behavior |
+|---|---|
+| Empty | Use the ordinary selection order above. |
+| `--interactive-native` | Prefer a caller-confirmed compatible interactive Codex standard session. |
+| `--runtime-default` | For authorized independent Codex standard work before the first send, omit `-m`. Verify the new process's limits separately. |
+| `--run-model=ID` | Request a different ID for this unit on the known Codex template. |
+| `--run-model=OLD,NEW` | Require an explicit user exception for this unit, a matching local ID and a different replacement. Matching alone grants no permission. |
 
-If a model disappears, update only `profiles.codex.standard.model` in the
-local profile for that CLI and tier, keeping the other entries intact.
-Use an authorized replacement compatible with the current template. Run
-doctor again, inspect any partial artifacts and resume the same unit after
-reconciling the blocker. No spec edits, reinstall or release are needed.
-When a CLI changes its error format, matching plain text alone cannot
-authorize a replay. Automatic recognition of a new format may still require
-an adapter update.
+Scoped and legacy pins win unless the matching exception applies. Custom
+commands remain opaque. The Codex selector leaves them unchanged. Claude Code
+can use an authorized compatible alias through Agent's `model` argument before
+the first send when its mechanism is `agent`.
+
+Compare the requested `context` with the effective `selection`, mechanism and
+source. A retained pin shows `selection=profile`. The independent default shows
+`selection=runtime_default` and `model=unspecified`. Access, quality and cost
+remain `unchecked`. A fourth argument may supply the host's CLI version.
 
 ### Recovery, partial work, and privacy
 
-Automatic recovery is limited to one retry after a confirmed model rejection
-before work starts. It keeps the same task, tier, CLI, prompt, and dispatch
-unit. A configured replacement is preferred; otherwise the user may choose a
-replacement model. The selected tier entry's `model` value is the only profile
-field updated, and the update preserves other profile values. A second
-rejection, an unclear outcome, or a write/validation conflict stops for manual
-attention. Once work has started, normal attempt limits apply: partial work is
-preserved and the task does not advance until its required artifact passes
-validation.
+After a send, only the full `codex-0.156.1-chatgpt-model-rejection-v1`
+signature with a matching explicit ID and confirmed absence of work permits
+one reserved retry. The substitute must be different and authorized. Only
+the ID changes. The coordinator uses an approved equivalent without asking.
+If it needs a decision, it records the pending choice before asking once.
+Profiles stay unchanged. A second rejection stops the unit. The independent
+default is never a retry.
 
-Recovery state records the effective selection and task identity, not prompt
-contents, raw provider messages, or secrets. Review local profile changes and
-partial artifacts before resuming after a blocked attempt.
+Plain Codex 0.180.0 errors, missing identity on failure, network or authentication
+errors, incomplete captures and partial work pause automatic continuation.
+Inspect the unit, process, captured evidence and artifacts before resuming.
+Changing profiles or restarting cannot clear a pending reservation. Only
+verified success with a valid artifact advances the unit once, preserving
+approval gates.
+
+The coordinator records the preference, reason, sanitized origin, requested
+selection, observed ID or `unknown` and result per unit in `.progress.md`.
+Keep prompts, raw errors, secrets, account details and private paths out of
+that trace.
 
 Example layout:
 
@@ -334,6 +360,7 @@ After installation, the following commands are available:
 | `/spec-drive:tasks` | Generate task list from design |
 | `/spec-drive:implement` | Start or resume autonomous execution |
 | `/spec-drive:status` | Show current phase and progress |
+| `/spec-drive:doctor` | Inspect model selection locally without dispatching |
 | `/spec-drive:list` | List all spec-drive projects with phase and last-activity |
 | `/spec-drive:switch` | Switch the active spec-drive project |
 | `/spec-drive:refactor` | Iterate coherently on spec artifacts after discovering design flaws during execution |
